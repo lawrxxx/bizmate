@@ -52,3 +52,8 @@
 
 @keyframes working { 50% { opacity: 0.25; } }
 .working { animation: working 1.6s ease-in-out infinite; }
+
+/* The pen stroke on a signed line. */
+.signed path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.signed.is-signed path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 450ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .signed.is-signed path { transition: none; } }

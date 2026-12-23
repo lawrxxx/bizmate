@@ -7,7 +7,9 @@ export type TaskStatus = "waiting" | "ready" | "running" | "done" | "failed" | "
 export type TaskKind = "plan" | "work" | "revise" | "handover";
 export type TxKind =
   | "create_job" | "fund" | "spend" | "service_payment" | "return_payment"
-  | "deliver" | "accept" | "dispute" | "resolve" | "refund" | "top_up";
+  | "deliver" | "accept" | "dispute" | "resolve" | "refund" | "top_up"
+  | "create_account" | "add_passkey" | "remove_passkey" | "announce_recovery" | "cancel_recovery" | "finish_recovery"
+  | "move_balance";
 export type TxStatus = "queued" | "submitted" | "confirmed" | "failed";
 export type SpendStatus =
   | "requested" | "denied" | "needs_review" | "approved" | "released" | "paid" | "returning" | "returned";
@@ -22,6 +24,8 @@ export interface Job {
   services: string[]; status: JobStatus; price: number; spend_limit: number; payment_limit: number;
   revision: number; needs_help: boolean; funded_at: string | null; delivered_at: string | null;
   closed_at: string | null; created_at: string; updated_at: string;
+  /** The account that paid. Empty until payment, and for jobs from before passkeys. */
+  customer_address: string | null;
 }
 export interface LineItem { label: string; detail: string; amount: number }
 export interface Proposal {
@@ -61,9 +65,16 @@ export interface SpendRequest {
   cfo_reason: string | null; decided_by: string | null; created_at: string;
 }
 export interface ChainTx {
-  id: string; idempotency_key: string; kind: TxKind; job_id: string | null; business_id: string | null;
+  id: string; idempotency_key: string; kind: TxKind; job_id: string | null; business_id: string | null; user_id: string | null;
   spend_request_id: string | null; source: string; params: Record<string, string>; amount: number;
   depends_on: string | null; status: TxStatus; tx_hash: string | null; signed_xdr: string | null;
   expires_at: string | null; ledger: number | null; error: string | null; attempts: number;
   worker: string | null; created_at: string; confirmed_at: string | null;
+}
+export interface Passkey {
+  id: string; user_id: string; credential_id: string; public_key: string; counter: number; transports: string[];
+  synced: boolean; name: string; status: "pending" | "active" | "waiting" | "removed"; created_at: string; last_used_at: string | null;
+}
+export interface Recovery {
+  id: string; user_id: string; passkey_id: string; status: "waiting" | "done" | "cancelled"; ready_at: string; created_at: string;
 }

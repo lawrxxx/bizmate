@@ -36,6 +36,7 @@ export async function workerTurn(): Promise<{ ran: string | null }> {
   const db = serviceDb();
   const worker = randomUUID();
   await must(db.rpc("fail_exhausted_tasks"));
+  await maybe(db.rpc("tidy_sign_in"));
   if (stellarEnv.ready()) {
     for (let i = 0; i < 5 && (await driveNext(worker)); i++);
     await reconcileSpending();

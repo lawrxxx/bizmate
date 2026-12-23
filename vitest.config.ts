@@ -9,7 +9,7 @@ export default defineConfig({
       {
         resolve: { alias },
         // Needs a local Supabase and a local Stellar network. See README.
-        test: { name: "integration", include: ["tests/integration/**/*.test.ts"], setupFiles: ["tests/support/load-env.ts"], testTimeout: 60_000, hookTimeout: 60_000 },
+        test: { name: "integration", include: ["tests/integration/**/*.test.ts"], setupFiles: ["tests/support/load-env.ts", "tests/support/next.ts"], testTimeout: 60_000, hookTimeout: 60_000 },
       },
     ],
   },

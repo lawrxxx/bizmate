@@ -1,6 +1,7 @@
 import { Logo } from "@/components/brand";
 import { NavLinks } from "@/components/nav-links";
 import { requireStaff } from "@/server/auth";
+import { isInternalEmail } from "@/server/passkeys/flows";
 
 export const dynamic = "force-dynamic";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <nav aria-label="Staff" className="order-3 flex w-full gap-6 overflow-x-auto md:order-none md:w-auto md:flex-1 md:self-end">
             <NavLinks invert links={[{ href: "/admin", label: "Jobs", exact: true }, { href: "/admin/team", label: "Agents and errors" }, { href: "/admin/money", label: "Money" }, { href: "/app", label: "Customer view" }]} />
           </nav>
-          <span className="ml-auto text-sm text-white/75">{user.email}, {role}. Testnet</span>
+          <span className="ml-auto text-sm text-white/75">{isInternalEmail(user.email) ? "Signed in" : user.email}, {role}. Testnet</span>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-5 py-8">{children}</main>

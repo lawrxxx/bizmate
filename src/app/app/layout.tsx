@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions/account";
+import { AccountNotices } from "@/components/account-notices";
 import { Logo, TestStrip } from "@/components/brand";
 import { NavLinks } from "@/components/nav-links";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { getStaffRole, requireBusiness } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { business } = await requireBusiness();
+  const { user, business } = await requireBusiness();
   const staff = await getStaffRole();
   return (
     <>
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Button asChild size="sm" className="ml-3 min-h-11 md:ml-0"><Link href="/app/new">New job</Link></Button>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:py-10">{children}</main>
+      <main className="mx-auto max-w-6xl px-5 py-8 sm:py-10"><AccountNotices userId={user.id} email={user.email} />{children}</main>
     </>
   );
 }

@@ -3,22 +3,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { SERVICE_IDS, type Service } from "@/lib/services";
-import type { Job } from "@/lib/types";
 import { requireBusiness } from "@/server/auth";
 import { maybe, must, serviceDb, userDb } from "@/server/db";
-import { UserError, acceptWork, addTestMoney, limit, payForJob, reportProblem, requestChanges } from "@/server/jobs";
+import { UserError, addTestMoney, limit, requestChanges } from "@/server/jobs";
+import { ownJob } from "@/server/passkeys/approvals";
 import { checkUploads, storeUploads } from "@/server/upload";
 import { wakeWorker } from "@/server/worker";
 import { type ActionState, attempt, uuid } from "./shared";
 
-/** Row-level security decides: another business's job simply isn't found. */
-async function ownJob(f: FormData): Promise<{ job: Job; userId: string }> {
-  const { user } = await requireBusiness();
-  const id = uuid.parse(f.get("job"));
-  const job = (await maybe((await userDb()).from("jobs").select("*").eq("id", id).maybeSingle())) as Job | null;
-  if (!job) throw new UserError("We couldn't find that job.");
-  return { job, userId: user.id };
-}
+const theJob = (f: FormData) => ownJob(uuid.parse(f.get("job")));
 const refresh = (id: string) => { revalidatePath(`/app/jobs/${id}`); revalidatePath("/app"); };
 
 export async function submitRequest(_: ActionState, f: FormData): Promise<ActionState> {
@@ -47,7 +40,7 @@ export async function submitRequest(_: ActionState, f: FormData): Promise<Action
 
 export async function answerProposal(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
-    const { job, userId } = await ownJob(f);
+    const { job, userId } = await theJob(f);
     const accept = f.get("answer") === "accept";
     if (!(await must(serviceDb().rpc("answer_proposal", { p_job: job.id, p_user: userId, p_accept: accept })))) {
       throw new UserError("This proposal has already been answered.");
@@ -56,36 +49,14 @@ export async function answerProposal(_: ActionState, f: FormData): Promise<Actio
   });
 }
 
-export async function pay(_: ActionState, f: FormData): Promise<ActionState> {
-  return attempt(async () => {
-    const { job, userId } = await ownJob(f);
-    await limit(`pay:${job.id}`, 20, 3600);
-    const r = await payForJob(job, userId);
-    wakeWorker(2);
-    refresh(job.id);
-    return { ok: true, message: r === "paid" ? "Payment received. We've started." : "Your payment is on its way. This page updates by itself." };
-  });
-}
-
 export async function topUp(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
     const { user, business } = await requireBusiness();
     await limit(`topup:${business.id}`, 10, 3600);
-    const r = await addTestMoney(business.id, user.id);
+    const job = f.get("job") ? (await theJob(f)).job : undefined;
+    const r = await addTestMoney(business.id, user.id, job);
     revalidatePath("/app", "layout");
-    const job = f.get("job");
-    if (typeof job === "string" && job) refresh(job);
     return { ok: true, message: r === "paid" ? "Added $20.00 of test money." : "Your test money is on its way." };
-  });
-}
-
-export async function accept(_: ActionState, f: FormData): Promise<ActionState> {
-  return attempt(async () => {
-    const { job, userId } = await ownJob(f);
-    const r = await acceptWork(job, userId);
-    if (r === "pending") wakeWorker();
-    refresh(job.id);
-    return { ok: true, message: r === "paid" ? "Thank you. This job is complete." : "Got it. We're finishing the payment now." };
   });
 }
 
@@ -94,7 +65,7 @@ const words = (field: string, f: FormData) =>
 
 export async function askForChanges(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
-    const { job, userId } = await ownJob(f);
+    const { job, userId } = await theJob(f);
     await requestChanges(job, userId, words("note", f));
     wakeWorker();
     refresh(job.id);
@@ -102,11 +73,3 @@ export async function askForChanges(_: ActionState, f: FormData): Promise<Action
   });
 }
 
-export async function report(_: ActionState, f: FormData): Promise<ActionState> {
-  return attempt(async () => {
-    const { job, userId } = await ownJob(f);
-    await reportProblem(job, userId, words("reason", f));
-    refresh(job.id);
-    return { ok: true, message: "We've paused the job and will look into it." };
-  });
-}

@@ -1,6 +1,6 @@
 import "server-only";
 import { Asset, Keypair, Networks, rpc } from "@stellar/stellar-sdk";
-import { stellarEnv } from "../env";
+import { passkeyEnv, stellarEnv } from "../env";
 
 /**
  * This build only ever signs for testnet. The passphrase is part of what gets
@@ -29,6 +29,8 @@ export const usdcContract = () => usdc().contractId(NETWORK_PASSPHRASE);
 export const operator = () => Keypair.fromSecret(stellarEnv.read().OPERATOR_SECRET_KEY);
 export const arbiter = () => Keypair.fromSecret(stellarEnv.read().ARBITER_SECRET_KEY);
 export const spender = () => Keypair.fromSecret(stellarEnv.read().SPENDER_SECRET_KEY);
+export const sponsor = () => Keypair.fromSecret(passkeyEnv.read().SPONSOR_SECRET_KEY);
+export const guardian = () => Keypair.fromSecret(passkeyEnv.read().RECOVERY_SECRET_KEY);
 export function testFloat() {
   const s = stellarEnv.read().TEST_FLOAT_SECRET_KEY;
   return s ? Keypair.fromSecret(s) : null;

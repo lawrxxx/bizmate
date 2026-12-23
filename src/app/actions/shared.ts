@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { UserError } from "@/server/jobs";
@@ -22,3 +23,4 @@ export async function attempt(fn: () => Promise<ActionState | void>): Promise<Ac
   }
 }
 export const uuid = z.uuid("Please refresh the page and try again.");
+export const clientIp = async () => (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";

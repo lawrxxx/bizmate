@@ -2,16 +2,26 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { Business, StaffRole } from "@/lib/types";
-import { maybe, serviceDb, userDb } from "./db";
+import { maybe, must, serviceDb, userDb } from "./db";
+import { sessionIdOf } from "./passkeys/sessions";
 
 export const getUser = cache(async () => {
   const db = await userDb();
   const { data } = await db.auth.getUser();
-  return data.user;
+  // Our own limits too: expired after 14 days or 3 idle ones, or signed out from elsewhere.
+  return data.user && (await must(db.rpc("check_session"))) ? data.user : null;
 });
 
+/** For anything sensitive: the person, and exactly which sign-in is asking. */
+export async function requireSession() {
+  const user = await requireUser();
+  const { data } = await (await userDb()).auth.getSession(); // the same token getUser has just verified
+  return { user, sessionId: sessionIdOf(data.session!.access_token) };
+}
+
 export async function requireUser() {
-  return (await getUser()) ?? redirect("/login");
+  // People with no session at all are stopped earlier, in the proxy.
+  return (await getUser()) ?? redirect("/login?problem=expired");
 }
 
 export const getBusiness = cache(async (): Promise<Business | null> => {

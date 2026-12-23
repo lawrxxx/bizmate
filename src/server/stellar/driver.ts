@@ -3,14 +3,14 @@ import { TransactionBuilder, rpc } from "@stellar/stellar-sdk";
 import type { ChainTx, TxKind } from "@/lib/types";
 import { audit, maybe, must, serviceDb } from "../db";
 import { NETWORK_PASSPHRASE, assertTestnet, rpcServer } from "./config";
-import { PermanentError, buildAndSign } from "./escrow";
+import { PermanentError, buildAndSign, verifyOutcome } from "./escrow";
 
 const LEASE_SECONDS = 75;
 /** Public RPC servers forget transactions after a day or more. Stay well inside that. */
 const MAX_UNKNOWN_MS = 20 * 3600_000;
 
 export interface QueueInput {
-  key: string; kind: TxKind; source: string; jobId?: string; businessId?: string; spendRequestId?: string;
+  key: string; kind: TxKind; source: string; jobId?: string; businessId?: string; userId?: string; spendRequestId?: string;
   amount?: bigint; params?: Record<string, string>; dependsOn?: string;
 }
 
@@ -18,7 +18,7 @@ export interface QueueInput {
 export async function queueTx(q: QueueInput): Promise<ChainTx> {
   const db = serviceDb();
   await maybe(db.from("chain_transactions").upsert({
-    idempotency_key: q.key, kind: q.kind, source: q.source, job_id: q.jobId ?? null, business_id: q.businessId ?? null,
+    idempotency_key: q.key, kind: q.kind, source: q.source, job_id: q.jobId ?? null, business_id: q.businessId ?? null, user_id: q.userId ?? null,
     spend_request_id: q.spendRequestId ?? null, amount: (q.amount ?? 0n).toString(), params: q.params ?? {},
     depends_on: q.dependsOn ?? null,
   }, { onConflict: "idempotency_key", ignoreDuplicates: true }));
@@ -104,6 +104,7 @@ async function advance(row: ChainTx) {
   for (;;) {
     const r = await server.getTransaction(hash);
     if (r.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+      await verifyOutcome(row);
       await must(serviceDb().rpc("confirm_chain_tx", { p_id: row.id, p_ledger: r.ledger }));
       return;
     }
@@ -138,10 +139,18 @@ async function markFailed(row: ChainTx, error: string) {
   await maybe(db.from("chain_transactions").update({ status: "failed", error: error.slice(0, 500), lease_until: null })
     .eq("id", row.id).eq("worker", row.worker!).neq("status", "confirmed"));
   await audit("system", `payment.${row.kind}.failed`, row.job_id, row.business_id, { tx: row.id, hash: row.tx_hash, error });
+  // What was only waiting for this step can't happen now. The customer can start both again.
+  await maybe(db.from("chain_transactions").update({ status: "failed", error: "An earlier step failed" })
+    .eq("depends_on", row.id).eq("status", "queued").in("kind", ["fund", "announce_recovery", "cancel_recovery"]));
+  if (row.kind === "add_passkey" || row.kind === "announce_recovery") {
+    // The passkey never became part of the account, so it must not look as if it did.
+    await maybe(db.from("passkeys").update({ status: "removed" }).eq("id", row.params.passkey!).in("status", ["pending", "waiting"]));
+    if (row.params.recovery) await maybe(db.from("recoveries").update({ status: "cancelled", ended_at: new Date().toISOString() }).eq("id", row.params.recovery).eq("status", "waiting"));
+  }
   if (row.kind === "spend") {
     await maybe(db.from("spend_requests").update({ status: "denied", cfo_reason: `Escrow refused: ${error}` })
       .eq("id", row.spend_request_id!).eq("status", "approved"));
-  } else if (row.job_id && row.kind !== "fund" && row.kind !== "create_job") {
+  } else if (row.job_id && row.kind !== "fund" && row.kind !== "create_job" && !(row.kind === "accept" && row.params.auth)) {
     // The customer can retry their own payment. Anything else needs a person.
     await maybe(db.from("jobs").update({ needs_help: true }).eq("id", row.job_id));
   }

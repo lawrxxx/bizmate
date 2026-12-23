@@ -34,4 +34,11 @@ export const TX_LABEL: Record<TxKind, string> = {
   dispute: "Money put on hold",
   resolve: "Decision paid out",
   refund: "Refund",
+  create_account: "Account opened",
+  add_passkey: "Passkey added",
+  remove_passkey: "Passkey removed",
+  announce_recovery: "Account recovery started",
+  cancel_recovery: "Account recovery stopped",
+  finish_recovery: "Account recovered",
+  move_balance: "Earlier balance moved",
 };

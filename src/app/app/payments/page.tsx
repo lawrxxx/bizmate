@@ -6,19 +6,22 @@ import { TX_LABEL } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import type { ChainTx, Job } from "@/lib/types";
 import { cn, formatTime } from "@/lib/utils";
+import { Approve } from "@/components/passkey/approve";
+import { Button } from "@/components/ui/button";
 import { requireBusiness } from "@/server/auth";
 import { must, userDb } from "@/server/db";
 import { stellarEnv } from "@/server/env";
 import { TOP_UP } from "@/server/jobs";
 import { explorerTx, testFloat } from "@/server/stellar/config";
-import { ensureWallet, usdcBalance } from "@/server/stellar/wallets";
+import { activeKeys } from "@/server/passkeys/keys";
+import { earlierBalance, payerFor, usdcBalance } from "@/server/stellar/wallets";
 
 export const metadata: Metadata = { title: "Payments" };
 export const maxDuration = 90;
 const STATE = { queued: "On its way", submitted: "On its way", confirmed: "Done", failed: "Didn't go through" } as const;
 
 export default async function Payments() {
-  const { business } = await requireBusiness();
+  const { user, business } = await requireBusiness();
   const db = await userDb();
   const [txs, jobs, entries] = await Promise.all([
     must(db.from("chain_transactions").select("id,kind,job_id,amount,status,tx_hash,created_at").gt("amount", 0).order("created_at", { ascending: false }).limit(200)) as unknown as Promise<ChainTx[]>,
@@ -26,8 +29,10 @@ export default async function Payments() {
     must(db.from("ledger_entries").select("amount").eq("account", "escrow")) as Promise<{ amount: number }[]>,
   ]);
   const held = entries.reduce((n, e) => n + BigInt(e.amount), 0n);
-  const wallet = stellarEnv.ready() ? await ensureWallet(business.id).catch(() => null) : null;
+  const wallet = stellarEnv.ready() ? await payerFor(business.id, user.id).catch(() => null) : null;
   const balance = wallet ? await usdcBalance(wallet.address).catch(() => null) : null;
+  const earlier = wallet?.smart ? await earlierBalance(business.id).catch(() => null) : null;
+  const hasKey = earlier ? (await activeKeys(user.id)).length > 0 : false;
   const title = new Map(jobs.map((j) => [j.id, j.title]));
   return (
     <>
@@ -55,6 +60,13 @@ export default async function Payments() {
           )}
         </section>
       </div>
+      {earlier && hasKey && (
+        <section className="sheet sheet-yellow mt-5 flex flex-wrap items-center justify-between gap-4 p-5">
+          <p className="max-w-xl"><strong className="num">{formatMoney(earlier.amount)}</strong> is still in the balance you had before your passkey. Move it over to use it for new jobs.</p>
+          <Approve ask={{ kind: "move" }} by="passkey" trigger={<Button>Move it over</Button>} title="Move your earlier balance" text="It goes into the balance your passkey protects. Nothing is charged."
+            rows={[["Amount", formatMoney(earlier.amount)]]} confirm={`Move ${formatMoney(earlier.amount)}`} busyText="Moving it…" />
+        </section>
+      )}
       <h2 className="mt-10 mb-3 text-xl">History</h2>
       {txs.length === 0 ? <p className="sheet p-6 text-pencil">Nothing yet. Payments show up here as soon as you add test money or pay for a job.</p> : (
         <div className="sheet overflow-x-auto">

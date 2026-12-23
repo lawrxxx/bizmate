@@ -10,7 +10,7 @@ const csp = [
 
 const config: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["@resvg/resvg-js", "@stellar/stellar-sdk", "undici"],
+  serverExternalPackages: ["@resvg/resvg-js", "@stellar/stellar-sdk", "smart-account-kit", "smart-account-kit-bindings", "undici"],
   // Font files are read from disk when a brand kit is drawn.
   outputFileTracingIncludes: {
     "/api/worker": ["archivo", "lora", "work-sans", "bitter", "outfit"].map((f) => `./node_modules/@fontsource/${f}/files/${f}-latin-{400,700}-normal.*`),
@@ -20,7 +20,7 @@ const config: NextConfig = {
     const common = [
       { key: "x-content-type-options", value: "nosniff" },
       { key: "referrer-policy", value: "strict-origin-when-cross-origin" },
-      { key: "permissions-policy", value: "camera=(), microphone=(), geolocation=()" },
+      { key: "permissions-policy", value: "camera=(), microphone=(), geolocation=(), publickey-credentials-get=(self), publickey-credentials-create=(self)" },
     ];
     // Previews set their own, much stricter, policy.
     return [{ source: "/((?!preview/).*)", headers: [...common, { key: "content-security-policy", value: csp }] }];

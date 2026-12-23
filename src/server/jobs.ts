@@ -5,12 +5,36 @@ import { MAX_REVISIONS, REVIEW_DAYS, WORK_DAYS } from "@/lib/services";
 import type { ChainTx, Job } from "@/lib/types";
 import { audit, maybe, must, serviceDb } from "./db";
 import { canTakeWork } from "./env";
-import { operator, testFloat } from "./stellar/config";
+import { UserError } from "./errors";
+import { operator, sponsor, testFloat } from "./stellar/config";
 import { getTxByKey, queueTx, requeueFailed, settle } from "./stellar/driver";
-import { ensureWallet, usdcBalance } from "./stellar/wallets";
+import { isSmart } from "./stellar/smart-account";
+import { earlierBalance, ensureWallet, payerFor, smartAccount, usdcBalance } from "./stellar/wallets";
 
-/** Shown to the customer as is. */
-export class UserError extends Error {}
+export { UserError };
+
+/** A customer's passkey signature over one payment step, for the account it came from. */
+export interface Signed { customer: string; auth: string }
+
+/**
+ * Who a job's money comes from. Settled when the job is first registered, so a
+ * job started before someone switched to a passkey stays with the old balance.
+ */
+export async function jobCustomer(job: Job, userId: string): Promise<string> {
+  if (job.funded_at && job.customer_address) return job.customer_address;
+  const create = await getTxByKey(`job:${job.id}:create`);
+  if (create && create.status !== "failed") return create.params.customer!;
+  if (job.funded_at) return (await ensureWallet(job.business_id)).address;
+  return (await payerFor(job.business_id, userId)).address;
+}
+
+/** For passkey accounts the customer's own signature is the only way. For managed balances there is none to pass. */
+function signedParams(customer: string, signed?: Signed): Record<string, string> {
+  if (!isSmart(customer)) return {};
+  if (!signed || signed.customer !== customer) throw new UserError("We need your passkey to do this. Please try again.");
+  return { customer, auth: signed.auth };
+}
+const sender = (customer: string) => (isSmart(customer) ? sponsor().publicKey() : customer);
 
 export async function limit(key: string, max: number, seconds: number) {
   if (!(await must(serviceDb().rpc("hit_rate_limit", { p_key: key, p_max: max, p_window_seconds: seconds })))) {
@@ -22,21 +46,21 @@ export async function limit(key: string, max: number, seconds: number) {
  * Registers the job with the escrow and moves the customer's money in.
  * Pressing pay twice, or in two tabs, lands on the same two transactions.
  */
-export async function payForJob(job: Job, userId: string): Promise<"paid" | "pending"> {
+export async function payForJob(job: Job, userId: string, signed?: Signed): Promise<"paid" | "pending"> {
   if (job.funded_at) return "paid";
   if (job.status !== "awaiting_payment") throw new UserError("This job isn't waiting for a payment.");
   if (!canTakeWork()) throw new UserError("We can't start new work right now, so we haven't taken a payment. Please try again later.");
-  const wallet = await ensureWallet(job.business_id);
+  const customer = await jobCustomer(job, userId);
+  const approval = signedParams(customer, signed);
+  await (isSmart(customer) ? openAccount(userId) : ensureWallet(job.business_id));
   const createKey = `job:${job.id}:create`, fundKey = `job:${job.id}:fund`;
   const [oldCreate, oldFund] = await Promise.all([getTxByKey(createKey), getTxByKey(fundKey)]);
   if (!oldFund || oldFund.status === "failed") {
-    const balance = await usdcBalance(wallet.address);
-    if (balance < BigInt(job.price)) {
-      throw new UserError(`Your balance is ${formatMoney(balance)} and this job costs ${formatMoney(job.price)}. Add test money first.`);
-    }
+    await checkBalance(customer, job.price);
   }
+  await must(serviceDb().from("jobs").update({ customer_address: customer }).eq("id", job.id).select("id"));
   const terms = {
-    customer: wallet.address, amount: String(job.price), spend_limit: String(job.spend_limit), payment_limit: String(job.payment_limit),
+    customer, amount: String(job.price), spend_limit: String(job.spend_limit), payment_limit: String(job.payment_limit),
     deadline: String(Math.floor(Date.now() / 1000) + WORK_DAYS * 86_400), review_seconds: String(REVIEW_DAYS * 86_400),
   };
   const create = await queueTx({
@@ -44,14 +68,20 @@ export async function payForJob(job: Job, userId: string): Promise<"paid" | "pen
   });
   if (oldCreate?.status === "failed") await requeueFailed(oldCreate.id, userId, terms);
   await queueTx({
-    key: fundKey, kind: "fund", source: wallet.address, jobId: job.id, businessId: job.business_id, amount: BigInt(job.price), dependsOn: create.id,
+    key: fundKey, kind: "fund", source: sender(customer), jobId: job.id, businessId: job.business_id, amount: BigInt(job.price), dependsOn: create.id,
+    params: approval,
   });
-  if (oldFund?.status === "failed") await requeueFailed(oldFund.id, userId);
+  if (oldFund?.status === "failed") await requeueFailed(oldFund.id, userId, approval);
   await audit(userId, "payment.started", job.id, job.business_id, { amount: job.price });
   return outcome(await settle(fundKey, randomUUID()));
 }
 
-function outcome(tx: ChainTx): "paid" | "pending" {
+export async function checkBalance(address: string, price: number) {
+  const balance = await usdcBalance(address);
+  if (balance < BigInt(price)) throw new UserError(`Your balance is ${formatMoney(balance)} and this job costs ${formatMoney(price)}. Add test money first.`);
+}
+
+export function outcome(tx: ChainTx): "paid" | "pending" {
   if (tx.status === "failed") {
     throw new UserError(tx.error === "InsufficientBalance"
       ? "There isn't enough in your balance. Add test money and try again."
@@ -62,25 +92,44 @@ function outcome(tx: ChainTx): "paid" | "pending" {
 
 export const TOP_UP = 200_000_000n; // $20
 
-export async function addTestMoney(businessId: string, userId: string): Promise<"paid" | "pending"> {
+/** Finishes opening a passkey account if that hasn't happened yet. */
+export async function openAccount(userId: string): Promise<string> {
+  const account = await smartAccount(userId);
+  if (!account) throw new UserError("Set up a passkey first.");
+  if (account.ready) return account.address;
+  const key = `account:${userId}`;
+  const tx = await getTxByKey(key);
+  if (tx?.status === "failed") await requeueFailed(tx.id, userId);
+  if ((await settle(key, randomUUID(), 40_000)).status !== "confirmed") {
+    throw new UserError("Your account is still being opened. Please try again in a minute.");
+  }
+  return account.address;
+}
+
+export async function addTestMoney(businessId: string, userId: string, job?: Job): Promise<"paid" | "pending"> {
   const float = testFloat();
   if (!float) throw new UserError("Instant test money isn't switched on. Use the free test-money tap instead.");
-  const wallet = await ensureWallet(businessId);
-  if ((await usdcBalance(wallet.address)) >= TOP_UP) throw new UserError("You already have enough test money for any job.");
+  const payer = await payerFor(businessId, userId);
+  // A job already registered to the older balance can only be paid from there.
+  const address = job?.status === "awaiting_payment" ? await jobCustomer(job, userId) : payer.address;
+  if (address === payer.address && !payer.ready) await openAccount(userId);
+  if ((await usdcBalance(address)) >= TOP_UP) throw new UserError("You already have enough test money for any job.");
   // The hour is part of the key: two clicks give one top-up.
-  const key = `wallet:${businessId}:topup:${Math.floor(Date.now() / 3600_000)}`;
+  const key = `wallet:${address}:topup:${Math.floor(Date.now() / 3600_000)}`;
   const before = await getTxByKey(key);
   if (before?.status === "confirmed") throw new UserError("You can add test money once an hour.");
   if (before?.status === "failed") await requeueFailed(before.id, userId);
   await queueTx({
-    key, kind: "top_up", source: float.publicKey(), businessId, amount: TOP_UP, params: { to: wallet.address },
+    key, kind: "top_up", source: float.publicKey(), businessId, amount: TOP_UP, params: { to: address },
   });
   return outcome(await settle(key, randomUUID(), 30_000));
 }
 
-export async function acceptWork(job: Job, userId: string): Promise<"paid" | "pending"> {
-  const wallet = await ensureWallet(job.business_id);
-  const r = await must(serviceDb().rpc("queue_accept", { p_job: job.id, p_user: userId, p_source: wallet.address }));
+export async function acceptWork(job: Job, userId: string, signed?: Signed): Promise<"paid" | "pending"> {
+  const customer = await jobCustomer(job, userId);
+  const r = await must(serviceDb().rpc("queue_accept", {
+    p_job: job.id, p_user: userId, p_source: sender(customer), p_params: signedParams(customer, signed),
+  }));
   if (r === "spending_open") throw new UserError("We're closing off a small payment on this job. Please try again in a few minutes.");
   if (r !== "ok") throw new UserError("This job can't be accepted right now. Refresh the page to see where it stands.");
   return outcome(await settle(`job:${job.id}:accept`, randomUUID()));
@@ -92,11 +141,22 @@ export async function requestChanges(job: Job, userId: string, note: string) {
   if (r !== "ok") throw new UserError("This job isn't open for changes right now.");
 }
 
-export async function reportProblem(job: Job, userId: string, reason: string) {
-  const wallet = await ensureWallet(job.business_id);
-  const r = await must(serviceDb().rpc("open_dispute", { p_job: job.id, p_user: userId, p_reason: reason, p_source: wallet.address }));
+export async function reportProblem(job: Job, userId: string, reason: string, signed?: Signed) {
+  const customer = await jobCustomer(job, userId);
+  const r = await must(serviceDb().rpc("open_dispute", {
+    p_job: job.id, p_user: userId, p_reason: reason, p_source: sender(customer), p_params: signedParams(customer, signed),
+  }));
   if (r !== "ok") throw new UserError("This job is already closed or being closed.");
   await settle(`job:${job.id}:dispute`, randomUUID(), 25_000);
+}
+
+/** Moves what is left in a business's managed balance into the same customer's own passkey account. Nowhere else. */
+export async function moveBalance(businessId: string, userId: string, approvalId: string): Promise<"paid" | "pending"> {
+  const [from, to] = await Promise.all([earlierBalance(businessId), openAccount(userId)]);
+  if (!from) throw new UserError("There's nothing left to move.");
+  const key = `move:${approvalId}`;
+  await queueTx({ key, kind: "move_balance", source: from.address, businessId, userId, amount: from.amount, params: { to } });
+  return outcome(await settle(key, randomUUID(), 30_000));
 }
 
 export async function ledgerFor(filter: { businessId?: string; jobId?: string }) {

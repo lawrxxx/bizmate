@@ -3,9 +3,13 @@ import { createHash } from "node:crypto";
 import {
   Account, Address, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
-import type { ChainTx } from "@/lib/types";
-import { stellarEnv } from "../env";
-import { NETWORK_PASSPHRASE, arbiter, operator, rpcServer, spender, testFloat, usdc } from "./config";
+import type { ChainTx, Passkey } from "@/lib/types";
+import { maybe, must, serviceDb } from "../db";
+import { passkeyEnv, stellarEnv } from "../env";
+import { NETWORK_PASSPHRASE, arbiter, guardian, operator, rpcServer, spender, sponsor, testFloat, usdc, usdcContract } from "./config";
+import {
+  type Call, acceptCall, accountAddress, addPasskeyCall, callOp, controls, createAccountOp, disputeCall, fundCall, isSmart, removePasskeyCall, signerVal, unsignedApproval,
+} from "./smart-account";
 import { customerKeypair } from "./wallets";
 
 /** Mirrors the Error enum in contracts/escrow/src/lib.rs. */
@@ -46,10 +50,17 @@ async function plan(row: ChainTx): Promise<{ signer: Keypair; op: xdr.Operation 
   const payment = () => bytes(chainPaymentId(need(row.spend_request_id, "a spend request")));
   const customer = () => customerKeypair(need(row.business_id, "a business"));
   const p = row.params;
+  const transfer = (from: string, to: string) => new Contract(usdcContract()).call("transfer", addr(from), addr(to), i128(row.amount));
+  // Signed by the customer's own passkey. We only carry it and pay the fee.
+  const approved = (call: Call) => ({ signer: sponsor(), op: callOp(call, need(p.auth, "the customer's approval")) });
+  const smart = p.customer && isSmart(p.customer) ? p.customer : null;
+  const jobId = () => need(row.job_id, "a job");
+  const recovery = () => new Contract(passkeyEnv.read().RECOVERY_CONTRACT_ID);
   switch (row.kind) {
     case "top_up": {
       const float = testFloat();
       if (!float) throw new PermanentError("No test-money account is set up");
+      if (isSmart(need(p.to, "a destination"))) return { signer: float, op: transfer(float.publicKey(), p.to!) };
       const { toDecimalString } = await import("@/lib/money");
       return {
         signer: float,
@@ -65,20 +76,58 @@ async function plan(row: ChainTx): Promise<{ signer: Keypair; op: xdr.Operation 
           i128(need(p.spend_limit, "a limit")), i128(need(p.payment_limit, "a limit")),
           u64(need(p.deadline, "a deadline")), u64(need(p.review_seconds, "a review period"))),
       };
-    case "fund": return { signer: await customer(), op: c.call("fund", job(), i128(row.amount)) };
+    case "fund":
+      if (smart) return approved(fundCall(smart, jobId(), BigInt(row.amount)));
+      return { signer: await customer(), op: c.call("fund", job(), i128(row.amount)) };
     case "spend":
       return { signer: operator(), op: c.call("spend", job(), payment(), addr(need(p.to, "a payee")), i128(row.amount)) };
     case "return_payment": return { signer: spender(), op: c.call("return_payment", payment()) };
     case "deliver": return { signer: operator(), op: c.call("deliver", job()) };
-    case "accept": return { signer: await customer(), op: c.call("accept", job()) };
+    case "accept":
+      if (smart) return approved(acceptCall(jobId()));
+      return { signer: await customer(), op: c.call("accept", job()) };
     case "dispute": {
+      if (smart) return approved(disputeCall(smart, jobId()));
       const signer = row.source === operator().publicKey() ? operator() : await customer();
       return { signer, op: c.call("dispute", job(), addr(signer.publicKey())) };
     }
     case "resolve": return { signer: arbiter(), op: c.call("resolve", job(), i128(need(p.to_customer, "a split"))) };
     case "refund": return { signer: operator(), op: c.call("refund", job()) };
+    case "move_balance": {
+      const kp = await customer();
+      return { signer: kp, op: transfer(kp.publicKey(), need(p.to, "a destination")) };
+    }
+    case "create_account": {
+      const [key, account] = await Promise.all([passkeyOf(row), accountOf(row)]);
+      if (accountAddress(key.credential_id) !== account) throw new PermanentError("This account belongs to an earlier sponsor key");
+      return { signer: sponsor(), op: createAccountOp(key) };
+    }
+    case "add_passkey": return approved(addPasskeyCall(await accountOf(row), await passkeyOf(row)));
+    case "remove_passkey": return approved(removePasskeyCall(await accountOf(row), Number(need(p.signer, "a signer"))));
+    case "announce_recovery":
+      return { signer: guardian(), op: recovery().call("announce", addr(await accountOf(row)), signerVal(await passkeyOf(row))) };
+    case "cancel_recovery":
+      return { signer: guardian(), op: recovery().call("cancel", addr(await accountOf(row)), addr(guardian().publicKey())) };
+    case "finish_recovery": {
+      const account = await accountOf(row), call = addPasskeyCall(account, await passkeyOf(row));
+      return { signer: sponsor(), op: callOp(call, await unsignedApproval(account, call)) };
+    }
     case "service_payment": throw new PermanentError("Service payments are sent by the outside service");
   }
+}
+
+async function passkeyOf(row: ChainTx): Promise<Passkey> {
+  const k = (await maybe(serviceDb().from("passkeys").select("*").eq("id", need(row.params.passkey, "a passkey")).maybeSingle())) as Passkey | null;
+  if (!k || k.status === "removed" || k.user_id !== row.user_id) throw new PermanentError("That passkey is no longer in use");
+  return k;
+}
+const accountOf = async (row: ChainTx) =>
+  ((await must(serviceDb().from("smart_accounts").select("address").eq("user_id", need(row.user_id, "a person")).single())) as { address: string }).address;
+
+/** Before believing that a passkey is linked to an account, ask the network. */
+export async function verifyOutcome(row: ChainTx) {
+  if (row.kind !== "create_account" && row.kind !== "add_passkey" && row.kind !== "finish_recovery") return;
+  if (!(await controls(await accountOf(row), await passkeyOf(row)))) throw new Error("The account does not show this passkey yet");
 }
 
 export interface SignedTx { hash: string; xdr: string; expiresAt: Date }
@@ -93,7 +142,7 @@ export async function buildAndSign(row: ChainTx): Promise<SignedTx> {
     fee: String(Number(BASE_FEE) * 100), networkPassphrase: NETWORK_PASSPHRASE, timebounds: { minTime: 0, maxTime },
   }).addOperation(op).build();
   let tx = draft;
-  if (row.kind !== "top_up") {
+  if (op.body.type !== "payment") {
     const sim = await server.simulateTransaction(draft);
     if (rpc.Api.isSimulationError(sim)) throw new PermanentError(explain(sim.error));
     if (rpc.Api.isSimulationRestore(sim)) throw new PermanentError("Archived contract data needs restoring first");
@@ -101,6 +150,15 @@ export async function buildAndSign(row: ChainTx): Promise<SignedTx> {
   }
   tx.sign(signer);
   return { hash: Buffer.from(tx.hash()).toString("hex"), xdr: tx.toXDR(), expiresAt: new Date(maxTime * 1000) };
+}
+
+/** Tries a signed approval against the network without sending it. Null when it would go through. */
+export async function rehearse(call: Call, auth: string): Promise<string | null> {
+  const server = rpcServer();
+  const tx = new TransactionBuilder(await server.getAccount(sponsor().publicKey()), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+    .addOperation(callOp(call, auth)).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  return rpc.Api.isSimulationError(sim) ? explain(sim.error) : null;
 }
 
 export function explain(error: string): string {
@@ -119,10 +177,12 @@ export interface OnChainJob {
   status: (typeof CHAIN_STATUS)[number]; deadline: bigint; review_ends: bigint;
 }
 
-async function view(method: string, ...args: xdr.ScVal[]): Promise<unknown> {
+const view = (method: string, ...args: xdr.ScVal[]) => viewContract(stellarEnv.read().ESCROW_CONTRACT_ID, method, ...args);
+
+export async function viewContract(contract: string, method: string, ...args: xdr.ScVal[]): Promise<unknown> {
   const source = new Account(operator().publicKey(), "0");
   const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
-    .addOperation(escrow().call(method, ...args)).setTimeout(30).build();
+    .addOperation(new Contract(contract).call(method, ...args)).setTimeout(30).build();
   const sim = await rpcServer().simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new PermanentError(explain(sim.error));
   return sim.result ? scValToNative(sim.result.retval) : null;

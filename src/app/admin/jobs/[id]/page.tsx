@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { decideDispute, escalateSilence, refundJob, retryPayment, retryTask } from "@/app/actions/admin";
-import { ActionForm, AreaField, SubmitButton, TextField } from "@/components/action-form";
+import { escalateSilence, retryPayment, retryTask } from "@/app/actions/admin";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Approve } from "@/components/passkey/approve";
 import { Stat, Table } from "@/components/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { AGENT_LABEL, JOB_STATUS } from "@/lib/labels";
 import { formatMoney, toDecimalString } from "@/lib/money";
 import { REVIEW_DAYS } from "@/lib/services";
@@ -12,6 +14,7 @@ import { formatTime } from "@/lib/utils";
 import { requireStaff } from "@/server/auth";
 import { maybe, must, serviceDb } from "@/server/db";
 import { ledgerFor } from "@/server/jobs";
+import { activeKeys } from "@/server/passkeys/keys";
 import { stellarEnv } from "@/server/env";
 import { explorerTx } from "@/server/stellar/config";
 import { readJob } from "@/server/stellar/escrow";
@@ -20,7 +23,7 @@ export const metadata: Metadata = { title: "Job, staff" };
 export const maxDuration = 90;
 
 export default async function AdminJob({ params }: { params: Promise<{ id: string }> }) {
-  const { role } = await requireStaff();
+  const { user, role } = await requireStaff();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = serviceDb();
@@ -37,7 +40,7 @@ export default async function AdminJob({ params }: { params: Promise<{ id: strin
     ledgerFor({ jobId: id }),
     stellarEnv.ready() ? readJob(id).catch(() => undefined) : Promise.resolve(undefined),
   ]);
-  const finance = role !== "support";
+  const finance = role !== "support", by = (await activeKeys(user.id)).length ? "passkey" as const : "password" as const;
   const held = ledger.escrow ?? 0n;
   const onChain = chain && ["Funded", "Delivered", "Disputed"].includes(chain.status) ? chain.amount - chain.spent : 0n;
   const silent = job.status === "review" && Date.parse(job.delivered_at!) + REVIEW_DAYS * 86_400_000 < new Date().getTime();
@@ -54,15 +57,13 @@ export default async function AdminJob({ params }: { params: Promise<{ id: strin
       {job.status === "disputed" && dispute && (
         <section className="sheet sheet-pink p-6"><h2 className="text-xl">Dispute</h2><p className="mt-2 max-w-prose whitespace-pre-line">{dispute.reason}</p>
           {dispute.decided_at ? <p className="mt-3 font-semibold">Decided: {formatMoney(dispute.refund_amount ?? 0)} back to the customer. Waiting for the payout to confirm.</p> : finance ? (
-            <ActionForm action={decideDispute} hidden={{ job: id }} className="mt-5 grid max-w-xl gap-4">
-              <TextField name="refund" label="Give back to the customer (USDC)" hint={`From 0 to ${toDecimalString(held).replace(/0+$/, "").replace(/\.$/, "")}. The rest goes to BizMate.`} inputMode="decimal" required />
-              <AreaField name="note" label="Reason" hint="The customer reads this." required /><SubmitButton className="justify-self-start" busy="Paying out…">Decide and pay out</SubmitButton>
-            </ActionForm>) : <p className="mt-3 font-semibold">Someone from finance needs to decide this.</p>}
+            <div className="mt-5"><Approve ask={{ kind: "staff_payout", job: id, refund: "", note: "" }} by={by} trigger={<Button>Decide</Button>} title="Decide this dispute" text="This pays out what is held and can't be undone."
+              blanks={[{ name: "refund", short: true, label: "Give back to the customer (USDC)", hint: `From 0 to ${toDecimalString(held).replace(/0+$/, "").replace(/\.$/, "")}. The rest goes to BizMate.` }, { name: "note", label: "Reason", hint: "The customer reads this." }]} confirm="Decide and pay out" busyText="Paying out…" /></div>) : <p className="mt-3 font-semibold">Someone from finance needs to decide this.</p>}
         </section>
       )}
       {finance && (["in_progress", "review"].includes(job.status)) && (
         <section className="flex flex-wrap items-start gap-4">
-          <ActionForm action={refundJob} hidden={{ job: id }} className="grid gap-2"><SubmitButton variant="destructive" busy="Refunding…">Refund {formatMoney(held)} and close</SubmitButton></ActionForm>
+          <Approve ask={{ kind: "staff_refund", job: id }} by={by} trigger={<Button variant="destructive">Refund {formatMoney(held)} and close</Button>} title="Refund this job" text="The customer gets back everything still held, and the job closes." rows={[["Back to the customer", formatMoney(held)]]} confirm="Refund and close" busyText="Refunding…" />
           {silent && <ActionForm action={escalateSilence} hidden={{ job: id }} className="grid gap-2"><SubmitButton variant="outline">No answer from customer, open a dispute</SubmitButton></ActionForm>}
         </section>
       )}

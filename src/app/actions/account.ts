@@ -1,18 +1,18 @@
 "use server";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness, requireUser } from "@/server/auth";
-import { must, serviceDb, userDb } from "@/server/db";
+import { requireBusiness, requireSession, requireUser } from "@/server/auth";
+import { maybe, must, serviceDb, userDb } from "@/server/db";
 import { appEnv } from "@/server/env";
 import { UserError, limit } from "@/server/jobs";
-import { type ActionState, attempt } from "./shared";
+import { take } from "@/server/passkeys/challenges";
+import { checkPassword, recordSession } from "@/server/passkeys/sessions";
+import { type ActionState, attempt, clientIp as ip, uuid } from "./shared";
 
 const email = z.email("Enter a valid email address.").max(200);
 const password = z.string().min(10, "Use at least 10 characters.").max(72, "Use 72 characters or fewer.");
 const name = z.string().trim().min(1, "Enter your name.").max(120);
-const ip = async () => (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
 const form = (f: FormData) => Object.fromEntries(f) as Record<string, string>;
 
 export async function signUp(_: ActionState, f: FormData): Promise<ActionState> {
@@ -28,7 +28,8 @@ export async function signUp(_: ActionState, f: FormData): Promise<ActionState> 
       if (error.code === "user_already_exists") throw new UserError("There's already an account with this email. Sign in instead.");
       throw new UserError(error.code === "weak_password" ? "Choose a stronger password." : "We couldn't create your account. Please try again.");
     }
-    if (!data.session) return { ok: true, message: `We've sent a link to ${v.email}. Open it to finish signing up.` };
+    if (data.session) await recordSession(data.session.access_token, data.session.user.id, "email");
+    else return { ok: true, message: `We've sent a link to ${v.email}. Open it to finish signing up.` };
     redirect("/onboarding");
   });
 }
@@ -37,14 +38,17 @@ export async function signIn(_: ActionState, f: FormData): Promise<ActionState> 
   return attempt(async () => {
     const v = z.object({ email, password: z.string().min(1, "Enter your password.") }).parse(form(f));
     await limit(`signin:${await ip()}`, 30, 900);
-    const { error } = await (await userDb()).auth.signInWithPassword(v);
+    const { data, error } = await (await userDb()).auth.signInWithPassword(v);
     if (error) throw new UserError(error.code === "email_not_confirmed" ? "Open the link in the email we sent you first." : "That email and password don't match.");
+    await recordSession(data.session.access_token, data.user.id, "email");
     redirect("/app");
   });
 }
 
 export async function signOut() {
-  await (await userDb()).auth.signOut();
+  const { user, sessionId } = await requireSession();
+  await maybe(serviceDb().from("sessions").update({ revoked_at: new Date().toISOString() }).eq("id", sessionId).eq("user_id", user.id));
+  await (await userDb()).auth.signOut({ scope: "local" });
   redirect("/");
 }
 
@@ -58,13 +62,31 @@ export async function sendReset(_: ActionState, f: FormData): Promise<ActionStat
   });
 }
 
-export async function setPassword(_: ActionState, f: FormData): Promise<ActionState> {
+async function storePassword(password: string) {
+  const { error } = await (await userDb()).auth.updateUser({ password });
+  if (error) throw new UserError(error.code === "same_password" ? "That's already your password." : "We couldn't change your password. Sign in again and retry.");
+}
+
+/** After a reset link. The ticket shows this browser really came through one. */
+export async function resetPassword(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
-    await requireUser();
-    const v = z.object({ password }).parse(form(f));
-    const { error } = await (await userDb()).auth.updateUser({ password: v.password });
-    if (error) throw new UserError(error.code === "same_password" ? "That's already your password." : "We couldn't change your password. Sign in again and retry.");
-    return { ok: true, message: "Your password is changed." };
+    const { sessionId } = await requireSession();
+    const v = z.object({ password, ticket: uuid }).parse(form(f));
+    await take(v.ticket, "reset", sessionId);
+    await storePassword(v.password);
+    redirect("/app");
+  });
+}
+
+export async function changePassword(_: ActionState, f: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const { user, sessionId } = await requireSession();
+    const v = z.object({ current: z.string().min(1, "Enter your current password.").max(72), password }).parse(form(f));
+    await limit(`password:${user.id}`, 10, 900);
+    if ((await checkPassword(user.email!, v.current)) !== user.id) throw new UserError("That password isn't right.");
+    await storePassword(v.password);
+    await must(serviceDb().rpc("revoke_sessions", { p_user: user.id, p_except: sessionId }));
+    return { ok: true, message: "Your password is changed, and other devices are signed out." };
   });
 }
 

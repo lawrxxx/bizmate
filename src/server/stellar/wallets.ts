@@ -34,6 +34,27 @@ export async function ensureWallet(businessId: string): Promise<Wallet> {
   return wallet;
 }
 
+export interface Payer { address: string; smart: boolean; ready: boolean }
+
+/** The person's own passkey account, if they have one. */
+export async function smartAccount(userId: string): Promise<Payer | null> {
+  const r = (await maybe(serviceDb().from("smart_accounts").select("address,ready").eq("user_id", userId).maybeSingle())) as
+    { address: string; ready: boolean } | null;
+  return r && { ...r, smart: true };
+}
+
+/** Where someone's money is: their passkey account, or the managed balance of a business that signs in by email. */
+export async function payerFor(businessId: string, userId: string): Promise<Payer> {
+  return (await smartAccount(userId)) ?? { address: (await ensureWallet(businessId)).address, smart: false, ready: true };
+}
+
+/** The managed balance a business had before its owner switched to a passkey, if it holds anything. */
+export async function earlierBalance(businessId: string): Promise<{ address: string; amount: bigint } | null> {
+  const w = (await maybe(serviceDb().from("wallets").select("address").eq("business_id", businessId).eq("ready", true).maybeSingle())) as { address: string } | null;
+  const amount = w ? await usdcBalance(w.address) : 0n;
+  return w && amount > 0n ? { address: w.address, amount } : null;
+}
+
 export async function customerKeypair(businessId: string): Promise<Keypair> {
   const row = (await must(
     serviceDb().from("wallet_keys").select("ciphertext").eq("business_id", businessId).single(),

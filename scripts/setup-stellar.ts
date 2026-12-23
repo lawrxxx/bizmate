@@ -3,10 +3,11 @@
  * trustlines, the escrow contract and its payee allow-list. Prints the lines
  * for your .env.local. Nothing is written to disk.
  *
- *   npm run setup:stellar
+ *   npm run setup:stellar               everything, for a new deployment
+ *   npm run setup:stellar -- passkeys   only what passkey accounts need, for one that already runs
  */
 import { readFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   Address, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, type xdr,
 } from "@stellar/stellar-sdk";
@@ -42,17 +43,58 @@ async function send(kp: Keypair, op: xdr.Operation, soroban = true) {
   return r;
 }
 
+const artifact = (name: string) => readFileSync(new URL(`../contracts/artifacts/${name}`, import.meta.url));
+const keyFor = (name: string) => (env[name] ? Keypair.fromSecret(env[name]!) : Keypair.random());
+
+/** Uploads contract code unless the network already has it. */
+async function upload(kp: Keypair, wasm: Buffer): Promise<Buffer> {
+  const hash = createHash("sha256").update(wasm).digest();
+  if (!(await server.getContractWasmByHash(hash).then(() => true, () => false))) await send(kp, Operation.uploadContractWasm({ wasm }));
+  return hash;
+}
+async function deploy(kp: Keypair, wasmHash: Buffer, constructorArgs: xdr.ScVal[] = []) {
+  const made = await send(kp, Operation.createCustomContract({ address: new Address(kp.publicKey()), wasmHash, salt: randomBytes(32), constructorArgs }));
+  return scValToNative(made.returnValue!) as string;
+}
+
+/** Passkey accounts: who pays to open them, who may start a recovery, and the contract that makes recoveries wait. */
+async function passkeys() {
+  const sponsor = keyFor("SPONSOR_SECRET_KEY"), recovery = keyFor("RECOVERY_SECRET_KEY");
+  console.error("Opening the sponsor and recovery accounts...");
+  await Promise.all([open(sponsor), open(recovery)]);
+  console.error("Checking the OpenZeppelin account code...");
+  await upload(sponsor, artifact("openzeppelin/smart_account.wasm"));
+  let verifier = env.WEBAUTHN_VERIFIER_ID || "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F";
+  const code = artifact("openzeppelin/webauthn_verifier.wasm");
+  const live = await server.getContractWasmByContractId(verifier).catch(() => null);
+  if (!live) verifier = await deploy(sponsor, await upload(sponsor, code));
+  else if (!Buffer.from(live).equals(code)) throw new Error("The passkey checker on this network is not the version BizMate was tested with");
+  console.error("Uploading the recovery contract...");
+  const wait = BigInt(env.RECOVERY_DELAY_SECONDS || 172_800);
+  const id = await deploy(sponsor, await upload(sponsor, artifact("bizmate_recovery.wasm")), [
+    new Address(recovery.publicKey()).toScVal(), nativeToScVal(wait, { type: "u64" }),
+  ]);
+  console.log(`# --- Passkey sign-in: add to .env.local (and to Vercel) ---
+SPONSOR_SECRET_KEY=${sponsor.secret()}
+RECOVERY_SECRET_KEY=${recovery.secret()}
+RECOVERY_CONTRACT_ID=${id}
+WEBAUTHN_VERIFIER_ID=${verifier}
+`);
+}
+
 async function main() {
   if ((await server.getNetwork()).passphrase !== Networks.TESTNET) throw new Error("This script only runs on testnet");
+  await passkeys();
+  if (process.argv[2] === "passkeys") return;
   const names = ["ADMIN", "OPERATOR", "ARBITER", "TREASURY", "SPENDER", "TEST_FLOAT", "X402_SELLER", "X402_FACILITATOR"] as const;
-  const k = Object.fromEntries(names.map((n) => [n, env[`${n}_SECRET_KEY`] ? Keypair.fromSecret(env[`${n}_SECRET_KEY`]!) : Keypair.random()])) as Record<(typeof names)[number], Keypair>;
+  const k = Object.fromEntries(names.map((n) => [n, keyFor(`${n}_SECRET_KEY`)])) as Record<(typeof names)[number], Keypair>;
   console.error("Opening accounts...");
   await Promise.all(names.map((n) => open(k[n])));
   console.error("Letting them hold USDC...");
   await Promise.all((["TREASURY", "SPENDER", "TEST_FLOAT", "X402_SELLER"] as const).map((n) => send(k[n], Operation.changeTrust({ asset: usdc }), false)));
 
   console.error("Uploading the escrow contract...");
-  const wasm = readFileSync(new URL("../contracts/artifacts/bizmate_escrow.wasm", import.meta.url));
+  const wasm = artifact("bizmate_escrow.wasm");
   const up = await send(k.ADMIN, Operation.uploadContractWasm({ wasm }));
   const wasmHash = scValToNative(up.returnValue!) as Uint8Array;
   const roles = (["ADMIN", "OPERATOR", "ARBITER", "TREASURY"] as const).map((n) => new Address(k[n].publicKey()).toScVal());

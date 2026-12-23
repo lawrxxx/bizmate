@@ -5,6 +5,7 @@ import { z } from "zod";
 const opt = z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().optional());
 const secretKey = z.string().regex(/^S[A-Z2-7]{55}$/, "must be a Stellar secret key (S...)");
 const address = z.string().regex(/^[GC][A-Z2-7]{55}$/, "must be a Stellar address");
+const contractId = z.string().regex(/^C[A-Z2-7]{55}$/, "must be a contract address (C...)");
 const withDefault = <T extends z.ZodType<string>>(s: T, d: string) => z.preprocess((v) => (v === "" || v === undefined ? d : v), s);
 const optional = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === "" ? undefined : v), s.optional());
 
@@ -39,13 +40,28 @@ export const stellarEnv = group("Stellar testnet", {
   STELLAR_HORIZON_URL: withDefault(z.url(), "https://horizon-testnet.stellar.org"),
   STELLAR_FRIENDBOT_URL: withDefault(z.url(), "https://friendbot.stellar.org"),
   USDC_ISSUER: withDefault(address, "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"),
-  ESCROW_CONTRACT_ID: z.string().regex(/^C[A-Z2-7]{55}$/),
+  ESCROW_CONTRACT_ID: contractId,
   OPERATOR_SECRET_KEY: secretKey,
   ARBITER_SECRET_KEY: secretKey,
   SPENDER_SECRET_KEY: secretKey,
   TEST_FLOAT_SECRET_KEY: optional(secretKey),
   WALLET_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters (openssl rand -hex 32)"),
 });
+
+/** Passkey accounts. Without these, sign-in falls back to email and password. */
+export const passkeyEnv = group("Passkey sign-in", {
+  // Opens customers' accounts and pays the network fees. Holds no customer money.
+  SPONSOR_SECRET_KEY: secretKey,
+  // May only announce a replacement passkey, which then waits out the contract's delay.
+  RECOVERY_SECRET_KEY: secretKey,
+  RECOVERY_CONTRACT_ID: contractId,
+  // OpenZeppelin's shared passkey checker on testnet.
+  WEBAUTHN_VERIFIER_ID: withDefault(contractId, "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"),
+});
+export const passkeysReady = () => appEnv.ready() && supabaseEnv.ready() && stellarEnv.ready() && passkeyEnv.ready();
+
+/** The one web address passkeys belong to. */
+export const appOrigin = () => new URL(appEnv.read().APP_URL).origin;
 
 export const x402Env = group("The page check service", {
   X402_SELLER_ADDRESS: address,
@@ -67,6 +83,7 @@ export function setupStatus() {
   return {
     app: appEnv.ready(),
     payments: stellarEnv.ready(),
+    passkeys: passkeyEnv.ready(),
     model: llmEnv.ready(),
     search: Boolean(process.env.TAVILY_API_KEY),
     pageCheck: x402Env.ready(),

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { type Page, expect, test } from "@playwright/test";
 import JSZip from "jszip";
 import { readFileSync } from "node:fs";
+import { device } from "./device";
 
 process.loadEnvFile(".env.local");
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -13,11 +14,25 @@ const run = Date.now().toString(36);
 
 async function signUp(page: Page, name: string, email: string, start = "/signup") {
   await page.goto(start);
-  await page.getByLabel("Your name").fill(name);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("a-long-password");
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByText("Use email and password instead").click();
+  const form = page.locator("details");
+  await form.getByLabel("Your name").fill(name);
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password").fill("a-long-password");
+  await form.getByRole("button", { name: "Create account with email" }).click();
   await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
+}
+/** Customers sign up with a passkey, through a virtual device that really signs. */
+async function joinWithPasskey(page: Page, name: string, start = "/signup") {
+  await device(page);
+  await page.goto(start);
+  await page.getByLabel("Your name").first().fill(name);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
+}
+async function sign(page: Page, open: string, confirm: string) {
+  await page.getByRole("button", { name: open, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: confirm }).click();
 }
 async function describeBusiness(page: Page, name: string) {
   await page.getByLabel("Business name").fill(name);
@@ -50,13 +65,12 @@ test("staff approve an outside page-check service", async ({ page }) => {
 });
 
 test("a customer gets a website, from first idea to final payment", async ({ page, browser }) => {
-  const email = `ada-${run}@test.local`;
   await page.goto("/");
   await shot(page, "01-landing");
   await page.getByLabel("What do you need done?").fill("We need a website for our bakery that shows what we bake and how to find us.");
   await page.getByRole("button", { name: "Get a proposal" }).click();
   await shot(page, "02-signup");
-  await signUp(page, "Ada Alder", email, page.url());
+  await joinWithPasskey(page, "Ada Alder", page.url());
   await describeBusiness(page, "Alder Bakery");
 
   // What they wrote before signing up is still there.
@@ -75,6 +89,9 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   await expect(page.getByText("Your balance: $20.00")).toBeVisible();
   await shot(page, "05-payment");
   await page.getByRole("button", { name: "Pay $15.00" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Website for Alder Bakery");
+  await shot(page, "05b-approve");
+  await page.getByRole("button", { name: "Approve $15.00" }).click();
   await expect(page.getByRole("heading", { name: "The work" })).toBeVisible();
   await expect(page.getByText("Working on it").first()).toBeVisible();
   await shot(page, "06-working");
@@ -130,7 +147,7 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   const { data: file } = await db.from("deliverables").select("id").eq("job_id", jobId).limit(1).single();
   expect((await other.request.get(`/api/files/${file!.id}`)).status()).toBe(404);
 
-  await page.getByRole("button", { name: "Accept the work" }).click();
+  await sign(page, "Accept the work", "Accept and release");
   await expect(page.getByText("You accepted the work. This job is complete.")).toBeVisible();
   await expect(page.getByText("Work accepted, payment released")).toBeVisible();
   const { data: ledger } = await db.from("ledger_entries").select("account,amount").eq("job_id", jobId);
@@ -149,7 +166,7 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
 });
 
 test("a problem is reported and staff split the money", async ({ page, browser }) => {
-  await signUp(page, "Dee", `dee-${run}@test.local`);
+  await joinWithPasskey(page, "Dee");
   await describeBusiness(page, "Dee's Buns");
   await expect(page.getByRole("heading", { name: "What's first on your list?" })).toBeVisible();
   await page.goto("/app/new");
@@ -158,7 +175,7 @@ test("a problem is reported and staff split the money", async ({ page, browser }
   await page.getByRole("button", { name: "Get a proposal" }).click();
   await page.getByRole("button", { name: "Go ahead for $3.00" }).click();
   await page.getByRole("button", { name: "Add $20.00 of test money" }).click();
-  await page.getByRole("button", { name: "Pay $3.00" }).click();
+  await sign(page, "Pay $3.00", "Approve $3.00");
   await expect(page.getByRole("heading", { name: "Take a look and tell us" })).toBeVisible();
   await page.getByRole("button", { name: "Report a problem" }).click();
   await page.getByLabel("What went wrong?").fill("The report misses the two bakeries on our street.");
@@ -168,11 +185,14 @@ test("a problem is reported and staff split the money", async ({ page, browser }
 
   const staff = await (await browser.newContext({ storageState: "test-results/staff.json" })).newPage();
   await staff.goto(`/admin/jobs/${page.url().split("/").pop()}`);
+  await staff.getByRole("button", { name: "Decide", exact: true }).click();
   await staff.getByLabel(/Give back to the customer/).fill("99");
   await staff.getByLabel("Reason").fill("The report is thinner than we promised, so you get half back.");
+  await staff.getByLabel("Your password").fill("a-long-password"); // staff signed up by email
   await staff.getByRole("button", { name: "Decide and pay out" }).click();
   await expect(staff.getByText("The refund can't be more than what is held.")).toBeVisible();
   await staff.getByLabel(/Give back to the customer/).fill("1.5");
+  await staff.getByLabel("Your password").fill("a-long-password");
   await staff.getByRole("button", { name: "Decide and pay out" }).click();
   await expect(staff.getByText("Complete", { exact: true })).toBeVisible();
   await expect(page.getByText("You get back $1.50.")).toBeVisible();
