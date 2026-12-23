@@ -50,6 +50,14 @@ describe("website checks", () => {
     ["two h1", "<h1>Again</h1>", /exactly one/], ["unlabelled field", '<input name="a">', /no label/], ["embedded page", '<iframe src="logo.svg"></iframe>', /not allowed/],
   ])("catches: %s", (_n, body, msg) => expect(checkSite({ "index.html": page(body) }, ["logo.svg"], facts).join("\n")).toMatch(msg));
   it("reads text in neighbouring elements as separate words", () => expect(checkSite({ "index.html": page('<p>Find us out.</p><a href="mailto:hello@alder.test">hello@alder.test</a>') }, [], facts)).toEqual([]));
+  it("catches a menu that phones can't open", () => {
+    const site = (css: string, more = {}) => checkSite({ "index.html": page(""), "styles.css": css, ...more }, [], facts).join("\n");
+    const hidden = "@media (max-width: 850px) { nav ul { display: none; /* simpler */ } }";
+    expect(site(hidden)).toMatch(/menu is hidden/);
+    expect(site("@media (max-width: 40em) { .site .menu { gap: 1rem; display:none } }")).toMatch(/menu is hidden/);
+    expect(site(hidden, { "script.js": "document.querySelector('button').onclick = () => {}" })).toBe("");
+    expect(site(".nav-toggle { display: none } nav ul { display: flex }")).toBe("");
+  });
   it("catches a page that was cut off", () => expect(checkSite({ "index.html": page("").slice(0, -20) }, [], facts).join()).toMatch(/cut off/));
   it("reads the file format, with or without code fences", () => {
     expect(parseFiles("Sure!\n=== FILE index.html ===\n```html\n<p>1</p>\n```\n=== FILE styles.css ===\na{}\n")).toEqual({ "index.html": "<p>1</p>\n", "styles.css": "a{}\n" });

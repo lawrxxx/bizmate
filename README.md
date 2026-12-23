@@ -33,7 +33,7 @@ Nothing is simulated. If the AI service, the payment network or the database isn
 | Passkey sign-up, smart account and passkey-approved payments | Works on public testnet, tested in a browser with a virtual passkey. Not yet tried on a real phone |
 | Agent spending: rules, AI CFO, budget lock, contract, x402 payment | Works on public testnet |
 | The x402 seller | Run by us. The app sells the page check to itself through a separate address. The check and the payment are real |
-| The four agents, from request to finished website | The code runs end to end, but so far only in automated tests, with **scripted model answers**. It has not been run with a live AI model yet |
+| The four agents, from request to finished website | Works with live Gemini models, in about two to five minutes a job. Artwork is the weakest part, and depends on which model answers |
 | The live site | Sign-up, passkeys, smart accounts and adding test USDC work. **New jobs are paused** until an AI model is connected, and the app says so |
 | Audit | None. Not for real money |
 
@@ -45,21 +45,21 @@ All on Stellar testnet.
 | --- | --- |
 | Escrow, for the live site | [`CABUPVSGSGDR62YB2BML72CI5SVVSPBUJ7VR3E6JYO3QRU524W5GHN5V`](https://stellar.expert/explorer/testnet/contract/CABUPVSGSGDR62YB2BML72CI5SVVSPBUJ7VR3E6JYO3QRU524W5GHN5V) |
 | Account recovery, for the live site | [`CCAWU44JHSFK7HPPGUMBPJWTRZERK7TWUNBIBT2ACX46VPXYLVU72U5B`](https://stellar.expert/explorer/testnet/contract/CCAWU44JHSFK7HPPGUMBPJWTRZERK7TWUNBIBT2ACX46VPXYLVU72U5B) |
-| Escrow, used by the test run below | [`CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ`](https://stellar.expert/explorer/testnet/contract/CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ) |
+| Escrow, used by the run below | [`CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ`](https://stellar.expert/explorer/testnet/contract/CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ) |
 | Passkey checker, by OpenZeppelin | [`CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F`](https://stellar.expert/explorer/testnet/contract/CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F) |
 
-**A test run.** The automated browser test took one restaurant website job through the whole app on public testnet on 23 December 2026. The transactions are real, paid in Circle's testnet USDC. The customer was the test, and the AI model's answers were scripted:
+**A full run with live AI agents.** One restaurant website job, from sign-up to settlement, on public testnet on 23 December 2026. Gemini did the work and the payments were in Circle's testnet USDC. We ran it ourselves, driving the browser with a script and a virtual passkey, on a copy of the app that couldn't reach the research sources, so the research report says it had none:
 
 | Step | Amount | Transaction |
 | --- | --- | --- |
-| Customer's smart account opened |  | [`fdad6e9576…`](https://stellar.expert/explorer/testnet/tx/fdad6e95761ce2c23ed3097190332b2f98c7c1065f66e0e7defe58236395450b) |
-| Test USDC added | 20.00 | [`c31e753e93…`](https://stellar.expert/explorer/testnet/tx/c31e753e93c6a7bafea0a6de0c0804ac183af3f558f5e79962c3343295de7cd1) |
-| Job registered with the escrow |  | [`427506f3d3…`](https://stellar.expert/explorer/testnet/tx/427506f3d3b39fb4df778faf13a9a0c893375de121f7ca3a871b5068ad2bc9fe) |
-| Customer funds the escrow | 15.00 | [`be069adc8b…`](https://stellar.expert/explorer/testnet/tx/be069adc8b8134e714c5be508d9607015742fe73c8e742bec665b24ccd236fbd) |
-| Escrow releases money for the agent's purchase | 0.05 | [`0e80aae412…`](https://stellar.expert/explorer/testnet/tx/0e80aae41279e69dd69cac6bef1aa0571228637815f168593e514ecfcf40a00b) |
-| x402 service paid | 0.05 | [`0ebb9e45cc…`](https://stellar.expert/explorer/testnet/tx/0ebb9e45cc2e54b650b30d967b0b98fd3d47308a93662c81fac3adfc5e0faf9a) |
-| Work marked as delivered |  | [`442515c80b…`](https://stellar.expert/explorer/testnet/tx/442515c80bb4e7fc5b0b142afe1a530bc688a96218d36ffa3bbec69e8bb93622) |
-| Customer accepts, escrow settles | 14.95 | [`657f2fd217…`](https://stellar.expert/explorer/testnet/tx/657f2fd217bfaf8c547d300d65d04a6183afa6e1f97d082af4ed61d0d8ae2cdf) |
+| Customer's smart account opened |  | [`4e7636009d…`](https://stellar.expert/explorer/testnet/tx/4e7636009d095d1a3122c8b5dc7851a66820034e3a6dd90b2107d8144491e7af) |
+| Test USDC added | 20.00 | [`5878267629…`](https://stellar.expert/explorer/testnet/tx/5878267629030088b1a5522b7dc117e140be1ac96f189203f31c448bc663ca61) |
+| Job registered with the escrow |  | [`1ce7393e51…`](https://stellar.expert/explorer/testnet/tx/1ce7393e514a17aabb29db898ac6913e1727206e7a19045b4ed487de09203fba) |
+| Customer funds the escrow | 15.00 | [`6403a5d6fd…`](https://stellar.expert/explorer/testnet/tx/6403a5d6fd43c7941e747a6c805cb8c30d13efb82ec0c131177408e6a70e0fd1) |
+| Escrow releases money for the agent's purchase | 0.05 | [`4c6c59d6f1…`](https://stellar.expert/explorer/testnet/tx/4c6c59d6f155b84f1d9b1acdb3f3e5aa3e84bde9ef4814416ebcc976908d89d8) |
+| x402 service paid | 0.05 | [`ba16a15e48…`](https://stellar.expert/explorer/testnet/tx/ba16a15e48ef76f152a0da1fdedc4494e9275c0d20f414d98bc2b1ba3509588e) |
+| Work marked as delivered |  | [`054d98e5c6…`](https://stellar.expert/explorer/testnet/tx/054d98e5c601218c003ba615c8c44d17acf0f757e9b134d66477f0576edf64ec) |
+| Customer accepts, escrow settles | 14.95 | [`da82f962a0…`](https://stellar.expert/explorer/testnet/tx/da82f962a0aa7af9f74e7b0b77cb2e92a205393f3e37ef5a3bb08ba2b7b24911) |
 
 ## How it works
 
@@ -90,7 +90,7 @@ You need Node 22+, a Supabase project (free plan) and an AI model key. Google AI
 2. **Supabase.** Create a project and copy its URL and keys into `.env.local`. Apply the migrations with `npx supabase link` and `npx supabase db push`, or paste the files into the SQL editor one at a time, in order. Under Authentication, turn off new user sign-ups. The app creates accounts itself, so this only closes a side door.
 
    Only if you want `EMAIL_SIGN_IN=on`: leave sign-ups on, and under Authentication > URL Configuration set the site URL to your `APP_URL` and add `<APP_URL>/auth/confirm` as a redirect URL. Under Authentication > Email Templates, change the Magic Link template so it shows the code, for example `Your BizMate code is {{ .Token }}`. Codes must be 6 digits long (Authentication > Providers > Email). Recovery depends on both. For offline work, `npx supabase start` gives you a local copy.
-3. **App and model.** Set `APP_URL`, `CRON_SECRET` (`openssl rand -hex 32`), `LLM_PROVIDER` and `LLM_API_KEY`.
+3. **App and model.** Set `APP_URL`, `CRON_SECRET` (`openssl rand -hex 32`), `LLM_PROVIDER` and `LLM_API_KEY`. When a model is overloaded or over its limit, the next one in line is used. Google's free tier allowed 20 requests a day on the best default model when we tested, about two jobs, so turn on billing if other people will use the app.
 4. **Stellar.** `npm run setup:stellar` opens testnet accounts, deploys the contracts and prints the lines to add. If you already have a deployment, `npm run setup:stellar -- passkeys` adds only what passkeys need. Keep the admin and treasury keys it prints offline.
 5. **Test USDC.** Go to [faucet.circle.com](https://faucet.circle.com), choose Stellar Testnet and send USDC to the float address the script printed. That powers the "Add 20.00 test USDC" button, 20 at a time, so top it up before a judging session. Without a float, customers can use the faucet themselves.
 6. `npm run dev`, then open http://localhost:3000. Once it's set up, this is the only command you need.

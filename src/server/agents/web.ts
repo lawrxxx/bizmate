@@ -52,7 +52,7 @@ Files that already exist beside your pages: fonts.css (loads both fonts), logo.s
 </material>`;
   const rules = `Rules:
 - Plain HTML and CSS, with a small script.js only if the customer asked for something interactive. Link fonts.css and styles.css. symbol.svg is the favicon.
-- Works from a phone to a wide screen. No sideways scrolling. Tap targets at least 44px. Visible focus styles. Respect prefers-reduced-motion.
+- Works from a phone to a wide screen. No sideways scrolling. Tap targets at least 44px. Keep the menu visible on phones, wrapping if it has to. Line up the left edge of every section. Style links in the brand colours. Visible focus styles. Respect prefers-reduced-motion.
 - Semantic HTML: header with nav, main, one h1, sections with the ids from the words, footer. A section with id "contact" shows only the contact details in the customer information. If there are none, invite people to visit or get in touch without inventing details.
 - Every link must lead somewhere that exists. No forms that pretend to send. A mailto: or tel: link is fine when the customer gave that detail.
 - Nothing may load from another website.

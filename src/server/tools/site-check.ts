@@ -47,6 +47,13 @@ export function checkSite(files: SiteFiles, assets: string[], facts: KnownFacts)
     }
   };
 
+  // Hiding the menu on phones is fine only when something can open it again.
+  const styles = Object.entries(files).map(([n, b]) => (n.endsWith(".css") ? b : (b.match(/<style[\s\S]*?<\/style>/gi) ?? []).join(""))).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const canOpen = Object.keys(files).some((f) => f.endsWith(".js")) || /:checked|:target/.test(styles);
+  const hidden = [...styles.matchAll(/([^{}]+)\{[^{}]*display\s*:\s*none/gi)].flatMap((m) => m[1]!.split(","))
+    .some((sel) => /(?:^|[\s>.])(?:nav|menu)\b/i.test(sel) && !/toggle|button|btn|burger|icon/i.test(sel));
+  if (hidden && !canOpen) issues.push("The menu is hidden on small screens with no way to open it. Keep every link visible, wrapping onto a second line if needed");
+
   const ids: Record<string, Set<string>> = {};
   for (const [f, s] of Object.entries(files)) {
     if (f.endsWith(".html")) ids[f] = new Set(cheerio.load(s)("[id]").map((_, e) => cheerio.load(s)(e).attr("id")!).get());

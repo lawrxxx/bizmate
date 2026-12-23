@@ -83,6 +83,8 @@ test("staff approve an outside page-check service", async ({ page }) => {
 });
 
 test("a customer gets a website, from first idea to final payment", async ({ page, browser }) => {
+  page.on("console", (m) => { if (m.type() === "error") console.log(`browser: ${m.text().slice(0, 1500)}`); });
+  page.on("pageerror", (e) => console.log(`browser: ${e.stack ?? e.message}`));
   await page.goto("/");
   await shot(page, "01-landing");
   await page.getByLabel("What do you need done?").fill(RESTAURANT.request);
