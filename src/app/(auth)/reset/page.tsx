@@ -4,9 +4,6 @@ import { setPassword } from "@/app/actions/account";
 import { ActionForm, SubmitButton, TextField } from "@/components/action-form";
 import { requireUser } from "@/server/auth";
 
-// Depends on who is signed in, so never build it ahead of time.
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = { title: "Choose a new password" };
 export default async function Reset() {
   await requireUser();

@@ -22,8 +22,9 @@ export function serviceDb(): SupabaseClient {
 
 /** Acts as the signed-in person, so row-level security applies. */
 export async function userDb(): Promise<SupabaseClient> {
-  const e = supabaseEnv.read();
+  // Cookies first: this marks the page as per-request, so a build never runs it.
   const store = await cookies();
+  const e = supabaseEnv.read();
   return createServerClient(e.NEXT_PUBLIC_SUPABASE_URL, e.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     cookies: {
       getAll: () => store.getAll(),
