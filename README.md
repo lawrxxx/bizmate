@@ -34,7 +34,7 @@ Nothing is simulated. If the AI service, the payment network or the database isn
 | Agent spending: rules, AI CFO, budget lock, contract, x402 payment | Works on public testnet |
 | The x402 seller | Run by us. The app sells the page check to itself through a separate address. The check and the payment are real |
 | The four agents, from request to finished website | Works with live Gemini models, in about two to five minutes a job. Artwork is the weakest part, and depends on which model answers |
-| The live site | Sign-up, passkeys, smart accounts and adding test USDC work. **New jobs are paused** until an AI model is connected, and the app says so |
+| The live site | Works from sign-up to payout, with live AI agents. The agents can't buy the page check there until a member of staff approves that service |
 | Audit | None. Not for real money |
 
 ## On-chain references
@@ -60,6 +60,8 @@ All on Stellar testnet.
 | x402 service paid | 0.05 | [`ba16a15e48…`](https://stellar.expert/explorer/testnet/tx/ba16a15e48ef76f152a0da1fdedc4494e9275c0d20f414d98bc2b1ba3509588e) |
 | Work marked as delivered |  | [`054d98e5c6…`](https://stellar.expert/explorer/testnet/tx/054d98e5c601218c003ba615c8c44d17acf0f757e9b134d66477f0576edf64ec) |
 | Customer accepts, escrow settles | 14.95 | [`da82f962a0…`](https://stellar.expert/explorer/testnet/tx/da82f962a0aa7af9f74e7b0b77cb2e92a205393f3e37ef5a3bb08ba2b7b24911) |
+
+**The live site** has done a whole job too, a website for BizMate itself, on the same day: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/8632d0e01d5c3899f290960a52f9ec9dc324ffbb248e11502ae044269c1688c0), [work delivered](https://stellar.expert/explorer/testnet/tx/62ce56fe4650eb45f173d91f6efdec0c424d3f1574acd850bac24a1e7e966570) and [15.00 released on acceptance](https://stellar.expert/explorer/testnet/tx/2948bd21d7151272d221c7732297c1f89b2c37a8ef3cce8795b36fa6b095c8ff). We ran that one with a script and a virtual passkey as well.
 
 ## How it works
 

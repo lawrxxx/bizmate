@@ -10,7 +10,7 @@ import { llmEnv } from "../env";
 
 /** Tried in this order. The next one is only used when the one before is overloaded or doesn't answer. */
 const DEFAULT_MODEL = {
-  google: "gemini-3-flash-preview,gemini-flash-latest,gemini-flash-lite-latest",
+  google: "gemini-3-flash-preview,gemini-flash-lite-latest,gemini-flash-latest",
   groq: "openai/gpt-oss-120b",
   anthropic: "claude-sonnet-5-6",
   "openai-compatible": "",
