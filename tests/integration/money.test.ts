@@ -1,0 +1,170 @@
+import { randomUUID } from "node:crypto";
+import { TransactionBuilder } from "@stellar/stellar-sdk";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { ChainTx, Job, Task } from "@/lib/types";
+import { must, serviceDb } from "@/server/db";
+import { stellarEnv } from "@/server/env";
+import { acceptWork, ledgerFor, payForJob, reportProblem } from "@/server/jobs";
+import { NETWORK_PASSPHRASE, arbiter, operator, rpcServer, spender } from "@/server/stellar/config";
+import { driveNext, getTxByKey, queueTx, settle } from "@/server/stellar/driver";
+import { buildAndSign, readJob } from "@/server/stellar/escrow";
+import { usdcBalance } from "@/server/stellar/wallets";
+import { type Customer, acceptedJob, fundWallet, getJob, newAddress, newCustomer } from "../support/fixtures";
+
+process.env.LLM_PROVIDER ||= "openai-compatible";
+const db = () => serviceDb();
+const PRICE = 30_000_000n;
+let c: Customer, wallet: string;
+beforeAll(async () => { c = await newCustomer("money"); wallet = (await fundWallet(c)).address; });
+
+const deliver = async (job: Job) => {
+  await queueTx({ key: `job:${job.id}:deliver`, kind: "deliver", source: operator().publicKey(), jobId: job.id, businessId: job.business_id });
+  await settle(`job:${job.id}:deliver`, "test");
+  return getJob(job.id);
+};
+const paid = async () => { const j = await acceptedJob(c); await payForJob(j, c.userId); return getJob(j.id); };
+const vendor = async () => ((await must(db().from("vendors").insert({
+  name: "Test", capability: "page_check", url: `http://localhost/${randomUUID()}`, pay_to: newAddress(), max_price: 10_000_000, agents: ["research_analyst"], active: false,
+}).select().single())) as { id: string; pay_to: string });
+const ask = async (job: Job, amount: bigint) => {
+  const v = await vendor();
+  const task = ((await must(db().from("tasks").select("*").eq("job_id", job.id).eq("kind", "work"))) as Task[])[0]!;
+  return ((await must(db().from("spend_requests").insert({
+    idempotency_key: randomUUID(), job_id: job.id, task_id: task.id, agent: task.agent, vendor_id: v.id, pay_to: v.pay_to, amount: amount.toString(), purpose: "test",
+  }).select().single())) as { id: string }).id;
+};
+const approve = (id: string) => must(db().rpc("approve_spend", { p_request: id, p_by: "test", p_reason: "test", p_source: operator().publicKey(), p_to: spender().publicKey() }));
+
+describe("one job from payment to settlement", () => {
+  it("takes the money once however many times pay is pressed, and settles once", async () => {
+    const job = await acceptedJob(c), before = await usdcBalance(wallet);
+    await Promise.all([1, 2, 3].map(() => payForJob(job, c.userId)));
+    expect(await usdcBalance(wallet)).toBe(before - PRICE);
+    expect(await getJob(job.id)).toMatchObject({ status: "in_progress" });
+    expect(await readJob(job.id)).toMatchObject({ status: "Funded", amount: PRICE, spent: 0n, customer: wallet });
+    const ready = (await must(db().from("tasks").select("agent").eq("job_id", job.id).eq("status", "ready"))) as Task[];
+    expect(ready.map((t) => t.agent)).toEqual(["research_analyst"]);
+
+    const review = await deliver(job);
+    expect(review.status).toBe("review");
+    await Promise.all([1, 2].map(() => acceptWork(review, c.userId)));
+    expect(await getJob(job.id)).toMatchObject({ status: "completed" });
+    expect(await readJob(job.id)).toMatchObject({ status: "Settled" });
+    expect(await ledgerFor({ jobId: job.id })).toMatchObject({ customer: -PRICE, escrow: 0n, treasury: PRICE });
+  });
+  it("refuses payment when the balance is too low, and charges nothing", async () => {
+    const poor = await newCustomer("poor");
+    const job = await acceptedJob(poor);
+    await expect(payForJob(job, poor.userId)).rejects.toThrow(/Add test money/);
+    expect(await getTxByKey(`job:${job.id}:fund`)).toBeNull();
+  });
+});
+
+describe("budget", () => {
+  it("two requests at the same moment cannot both use the last of the budget", async () => {
+    const job = await paid(); // limits: 0.30 in total, 0.15 each
+    const ids = await Promise.all([1, 2, 3].map(() => ask(job, 1_500_000n)));
+    const results = await Promise.all(ids.map(approve));
+    expect([...results].sort()).toEqual(["approved", "approved", "over_budget"]);
+    for (const id of ids) await getTxByKey(`spend:${id}:release`).then((t) => t && settle(t.idempotency_key, "test"));
+    expect(await readJob(job.id)).toMatchObject({ spent: 3_000_000n });
+    expect((await ledgerFor({ jobId: job.id })).escrow).toBe(PRICE - 3_000_000n);
+    // Money still out with a service blocks closing the job.
+    await expect(acceptWork(await deliver(job), c.userId)).rejects.toThrow(/small payment/);
+  });
+  it("the contract refuses an over-limit payment even if our own checks are skipped", async () => {
+    const job = await paid(), id = await ask(job, 1n);
+    const key = `test:bypass:${id}`;
+    await queueTx({ key, kind: "spend", source: operator().publicKey(), jobId: job.id, businessId: job.business_id, spendRequestId: id, amount: 1_500_001n, params: { to: spender().publicKey() } });
+    expect(await settle(key, "test")).toMatchObject({ status: "failed", error: "OverPaymentLimit" });
+    const id2 = await ask(job, 1n), key2 = `test:bypass:${id2}`;
+    await queueTx({ key: key2, kind: "spend", source: operator().publicKey(), jobId: job.id, businessId: job.business_id, spendRequestId: id2, amount: 1n, params: { to: newAddress() } });
+    expect(await settle(key2, "test")).toMatchObject({ status: "failed", error: "PayeeNotAllowed" });
+    expect((await ledgerFor({ jobId: job.id })).escrow).toBe(PRICE);
+  });
+});
+
+describe("disputes and refunds", () => {
+  it("splits the held money exactly as decided", async () => {
+    const job = await deliver(await paid()), before = await usdcBalance(wallet);
+    await reportProblem(job, c.userId, "This is not what I asked for");
+    expect(await getJob(job.id)).toMatchObject({ status: "disputed" });
+    await expect(acceptWork(await getJob(job.id), c.userId)).rejects.toThrow();
+    const decide = (n: bigint) => must(db().rpc("decide_dispute", { p_job: job.id, p_staff: c.userId, p_refund: n.toString(), p_note: "Split between both", p_source: arbiter().publicKey() }));
+    expect(await decide(PRICE + 1n)).toBe("bad_amount");
+    expect(await decide(10_000_000n)).toBe("ok");
+    expect(await decide(PRICE)).toBe("already_decided");
+    await settle(`job:${job.id}:resolve`, "test");
+    expect(await usdcBalance(wallet)).toBe(before + 10_000_000n);
+    expect(await ledgerFor({ jobId: job.id })).toMatchObject({ escrow: 0n, treasury: 20_000_000n, customer: -20_000_000n });
+  });
+  it("refunds in full, once", async () => {
+    const job = await paid(), before = await usdcBalance(wallet);
+    const refund = () => must(db().rpc("queue_refund", { p_job: job.id, p_actor: "test", p_source: operator().publicKey() }));
+    expect(await refund()).toBe("ok");
+    expect(await refund()).toBe("closed");
+    await settle(`job:${job.id}:refund`, "test");
+    expect(await usdcBalance(wallet)).toBe(before + PRICE);
+    expect(await getJob(job.id)).toMatchObject({ status: "refunded" });
+  });
+});
+
+describe("when things break half way", () => {
+  const sign = async (key: string, patch: Partial<ChainTx> = {}) => {
+    const row = (await getTxByKey(key))!;
+    const s = await buildAndSign(row);
+    await must(db().from("chain_transactions").update({ status: "submitted", tx_hash: s.hash, signed_xdr: s.xdr, expires_at: s.expiresAt.toISOString(), ...patch }).eq("id", row.id).select());
+    return s;
+  };
+  const queueRefund = async () => {
+    const job = await paid();
+    await must(db().rpc("queue_refund", { p_job: job.id, p_actor: "test", p_source: operator().publicKey() }));
+    return job;
+  };
+  it("a crash after signing re-sends the very same transaction", async () => {
+    const job = await queueRefund(), key = `job:${job.id}:refund`;
+    const s = await sign(key);
+    expect(await settle(key, "after-crash")).toMatchObject({ status: "confirmed", tx_hash: s.hash });
+  });
+  it("a crash after sending finds the transaction instead of paying again", async () => {
+    const job = await queueRefund(), key = `job:${job.id}:refund`;
+    const s = await sign(key), before = await usdcBalance(wallet);
+    await rpcServer().sendTransaction(TransactionBuilder.fromXDR(s.xdr, NETWORK_PASSPHRASE));
+    await rpcServer().pollTransaction(s.hash, { attempts: 20 });
+    expect(await settle(key, "after-crash")).toMatchObject({ status: "confirmed", tx_hash: s.hash });
+    expect(await usdcBalance(wallet)).toBe(before + PRICE);
+  });
+  it("an expired transaction that never landed is replaced", async () => {
+    const job = await queueRefund(), key = `job:${job.id}:refund`;
+    await sign(key, { expires_at: new Date(Date.now() - 120_000).toISOString() });
+    await driveNext("w", (await getTxByKey(key))!.id);
+    expect(await getTxByKey(key)).toMatchObject({ status: "queued", tx_hash: null });
+    expect(await settle(key, "w")).toMatchObject({ status: "confirmed" });
+  });
+  it("a task whose worker vanished is picked up again, and the late worker is ignored", async () => {
+    const job = await paid();
+    const claim = async (w: string, s = 60) => ((await must(db().rpc("claim_task", { p_worker: w, p_lease_seconds: s, p_job: job.id }))) as Task[])[0];
+    const first = await claim("w1", 0);
+    const second = await claim("w2");
+    expect(second!.id).toBe(first!.id);
+    expect(await claim("w3")).toBeUndefined();
+    expect(await db().rpc("complete_task", { p_task: first!.id, p_worker: "w1", p_output: {} }).then((r) => r.data)).toBe(false);
+    expect(await db().rpc("complete_task", { p_task: first!.id, p_worker: "w2", p_output: {} }).then((r) => r.data)).toBe(true);
+    expect((await claim("w4"))!.kind).toBe("handover");
+  });
+});
+
+describe("the ledger", () => {
+  it("cannot be edited, deleted or left unbalanced, even by the backend", async () => {
+    const row = ((await must(db().from("ledger_entries").select("*").limit(1))) as { id: number; tx_id: string }[])[0]!;
+    expect((await db().from("ledger_entries").update({ amount: 1 }).eq("id", row.id)).error).toBeTruthy();
+    expect((await db().from("ledger_entries").delete().eq("id", row.id)).error).toBeTruthy();
+    expect((await db().from("audit_logs").delete().gt("id", 0)).error).toBeTruthy();
+    expect((await db().from("ledger_entries").insert({ tx_id: row.tx_id, account: "vendor", amount: 5, tx_hash: "x" })).error?.message).toMatch(/balance/);
+  });
+  it("matches what the escrow contract actually holds", async () => {
+    const id = stellarEnv.read().ESCROW_CONTRACT_ID;
+    const totals = await ledgerFor({});
+    expect(await usdcBalance(id)).toBe(totals.escrow);
+  });
+});

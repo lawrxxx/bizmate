@@ -1,0 +1,23 @@
+project_id = "bizmate"
+
+[api]
+port = 54321
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[storage]
+file_size_limit = "20MiB"
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/confirm"]
+minimum_password_length = 10
+
+[auth.email]
+enable_signup = true
+# Off for local work so you can sign up without an inbox. Keep it ON in production.
+enable_confirmations = false
