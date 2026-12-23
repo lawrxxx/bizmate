@@ -52,3 +52,19 @@ it("files are private to the business", async () => {
   expect((await b.client.storage.from("files").download(path)).error).toBeTruthy();
   expect((await a.client.storage.from("files").upload(`${a.businessId}/x.txt`, "x")).error).toBeTruthy();
 });
+it("the website files and full download stay locked until the job is complete", async () => {
+  const add = async (kind: string) => {
+    const path = `${a.businessId}/${jobA}/${kind}-${randomUUID()}.bin`;
+    await must(serviceDb().storage.from("files").upload(path, "work"));
+    const task = await must(serviceDb().from("tasks").select("id").eq("job_id", jobA).limit(1).single()) as { id: string };
+    await must(serviceDb().from("deliverables").insert({ job_id: jobA, business_id: a.businessId, task_id: task.id, agent: "web_developer", kind, title: kind, file_name: `${kind}.bin`, path, mime: "application/zip", size: 4, sha256: "0".repeat(64) }).select());
+    return path;
+  };
+  const [site, all, words] = await Promise.all(["website", "archive", "document"].map(add));
+  const open = async (path: string, who = a) => !(await who.client.storage.from("files").download(path)).error;
+  expect([await open(site!), await open(all!), await open(words!)]).toEqual([false, false, true]);
+  const before = (await must(serviceDb().from("jobs").select("status").eq("id", jobA).single())) as { status: string };
+  await must(serviceDb().from("jobs").update({ status: "completed" }).eq("id", jobA).select());
+  expect([await open(site!), await open(all!), await open(site!, b)]).toEqual([true, true, false]);
+  await must(serviceDb().from("jobs").update({ status: before.status }).eq("id", jobA).select());
+});

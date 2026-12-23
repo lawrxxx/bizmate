@@ -147,13 +147,12 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   await page.waitForTimeout(800);
   await shot(page, "07-review");
 
-  // Files download and hold what they should.
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /Download everything/ }).click()]);
-  const all = await JSZip.loadAsync(readFileSync(await download.path()));
-  const names = Object.keys(all.files);
-  for (const want of [/research\.docx$/, /website-copy\.docx$/, /logo\.svg$/, /social-banner\.png$/, /website\.zip$/]) expect(names.some((n) => want.test(n)), String(want)).toBe(true);
-  const web = await JSZip.loadAsync(await all.file(names.find((n) => n.endsWith("website.zip"))!)!.async("nodebuffer"));
-  expect(Object.keys(web.files)).toEqual(expect.arrayContaining(["index.html", "styles.css", "logo.svg", "illustration.svg", "fonts.css", "READ ME FIRST.txt"]));
+  // The words can be read, but the full downloads wait until the work is accepted.
+  await expect(page.getByText("Full download unlocks when you accept the work")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Download everything/ })).toHaveCount(0);
+  const { data: made } = await db.from("deliverables").select("id,kind").eq("job_id", jobId);
+  const open = async (kind: string) => (await page.request.get(`/api/files/${made!.find((d) => d.kind === kind)!.id}`, { maxRedirects: 0 })).status();
+  expect([await open("archive"), await open("website"), await open("document"), await open("image")]).toEqual([403, 403, 302, 302]);
 
   // One round of changes.
   await page.getByRole("button", { name: "Ask for changes" }).click();
@@ -179,6 +178,14 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   await expect(page.getByText("You accepted the work. This job is complete.")).toBeVisible();
   await expect(page.getByText("Work accepted, payment released")).toBeVisible();
   await expect(page.getByText("Settled", { exact: true })).toBeVisible();
+  // Files download and hold what they should.
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /Download everything/ }).click()]);
+  const all = await JSZip.loadAsync(readFileSync(await download.path()));
+  const names = Object.keys(all.files);
+  for (const want of [/research\.docx$/, /website-copy\.docx$/, /logo\.svg$/, /social-banner\.png$/, /website\.zip$/]) expect(names.some((n) => want.test(n)), String(want)).toBe(true);
+  const web = await JSZip.loadAsync(await all.file(names.find((n) => n.endsWith("website.zip"))!)!.async("nodebuffer"));
+  expect(Object.keys(web.files)).toEqual(expect.arrayContaining(["index.html", "styles.css", "logo.svg", "illustration.svg", "fonts.css", "READ ME FIRST.txt"]));
+
   const { data: ledger } = await db.from("ledger_entries").select("account,amount").eq("job_id", jobId);
   const total = (a: string) => ledger!.filter((l) => l.account === a).reduce((n, l) => n + l.amount, 0);
   expect({ customer: total("customer"), escrow: total("escrow"), agent: total("agent_spending"), vendor: total("vendor"), treasury: total("treasury") })

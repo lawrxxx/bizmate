@@ -77,7 +77,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <div className="grid items-start gap-7 lg:grid-cols-[1fr_20rem]">
         <div className="grid min-w-0 gap-7">
           <NextStep />
-          {shown.length > 0 && <Files files={shown} preview={preview} />}
+          {shown.length > 0 && <Files files={shown} preview={preview} status={job.status} />}
           {proposal && !["proposed", "awaiting_payment"].includes(job.status) && steps.length > 0 && job.status !== "declined" && (
             <section className="sheet" aria-labelledby="steps-title"><h2 id="steps-title" className="border-b border-rule px-5 py-3 text-xl">{job.revision ? `Changes, round ${job.revision}` : "The work"}</h2><Steps tasks={steps} /></section>
           )}
@@ -131,7 +131,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       return (
         <section className="sheet sheet-yellow p-6">
           <h2 className="text-2xl">{closing ? "Finishing up" : "Take a look and tell us"}</h2>
-          <p className="mt-2 max-w-prose">{closing ? "You accepted the work. The payout is pending on testnet." : `Accepting releases the test USDC from escrow and closes the job. ${left > 0 ? `You can still ask for ${left === 1 ? "1 round" : `${left} rounds`} of changes.` : "You've used your rounds of changes."}`}</p>
+          <p className="mt-2 max-w-prose">{closing ? "You accepted the work. The payout is pending on testnet." : `Accepting releases the test USDC from escrow, unlocks your downloads and closes the job. ${left > 0 ? `You can still ask for ${left === 1 ? "1 round" : `${left} rounds`} of changes.` : "You've used your rounds of changes."}`}</p>
           {!closing && (
             <div className="mt-5 flex flex-wrap items-start gap-3">
               <Approve ask={{ kind: "accept", job: job!.id }} by={by} trigger={<Button>Accept the work</Button>} title="Accept the work and release the escrow" text="This closes the job and can't be undone. If something isn't right, ask for changes or report a problem instead."

@@ -19,8 +19,8 @@ One job, from sign-up to settlement, in the real app. Every account, file and tr
 5. **Pay into escrow.** Add test USDC, then approve with your passkey. The On-chain panel shows what the contract itself says it holds, with a link to the transaction.
 6. **Follow the work.** Research, words, design and website, each built on the last. Files appear as they are finished.
 7. **See what an agent bought.** Agent spending shows the request, the eleven rules, the AI CFO's decision and the payment.
-8. **Check the result.** Open the website and the files. Ask for changes, report a problem, or accept.
-9. **Accept.** Approve with your passkey. The escrow pays out what is left and the job closes.
+8. **Check the result.** Look through the website and pictures, and read the documents. Ask for changes, report a problem, or accept. The website files stay locked for now.
+9. **Accept.** Approve with your passkey. The escrow pays out what is left, the website files and the full download unlock, and the job closes.
 
 ## If something doesn't work
 
