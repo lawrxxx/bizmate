@@ -34,7 +34,7 @@ Nothing is simulated. If the AI service, the payment network or the database isn
 | Agent spending: rules, AI CFO, budget lock, contract, x402 payment | Works on public testnet |
 | The x402 seller | Run by us. The app sells the page check to itself through a separate address. The check and the payment are real |
 | The four agents, from request to finished website | The code runs end to end, but so far only in automated tests, with **scripted model answers**. It has not been run with a live AI model yet |
-| Sign-in and jobs on the live site | **Not switched on yet.** It has no database, keys or AI model connected, so the sign-in page says accounts aren't available |
+| The live site | Sign-up, passkeys, smart accounts and adding test USDC work. **New jobs are paused** until an AI model is connected, and the app says so |
 | Audit | None. Not for real money |
 
 ## On-chain references
