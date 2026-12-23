@@ -20,6 +20,8 @@ function facilitator(): Facilitator {
   const s = stellarEnv.read();
   return new ExactStellarScheme([createEd25519Signer(e.X402_FACILITATOR_SECRET_KEY, X402_NETWORK)], {
     rpcConfig: { url: s.STELLAR_RPC_URL, horizonUrl: s.STELLAR_HORIZON_URL }, maxTransactionFeeStroops: 5_000_000,
+    // The library bids the minimum, and a busy network leaves those waiting until they expire.
+    inclusionFeeStroops: 200_000,
   });
 }
 

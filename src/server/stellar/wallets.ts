@@ -61,7 +61,7 @@ export async function activate(kp: Keypair) {
     if (!r.balanceEntry) throw new Error("The account cannot hold USDC yet");
   };
   if (await hasTrustline().then(() => true, () => false)) return;
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
+  const tx = new TransactionBuilder(account, { fee: String(Number(BASE_FEE) * 100), networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(Operation.changeTrust({ asset: usdc() })).setTimeout(60).build();
   tx.sign(kp);
   const sent = await server.sendTransaction(tx);

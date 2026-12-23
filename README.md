@@ -97,6 +97,10 @@ The browser tests use a scripted stand-in for the AI model (`tests/support/llm-f
 
 To rebuild the contract: `stellar contract build` in `contracts/` (stellar-cli 30 or newer).
 
+## Testnet deployment
+
+The full customer journey was run against public Stellar testnet with Circle's testnet USDC. That test contract is `CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ`. Its keys are not in this repository, so run `npm run setup:stellar` to deploy your own.
+
 ## Limits
 
 - Customer wallets are held by BizMate, with keys encrypted in the database. That is fine for test money. Real money needs a proper custody provider or customer-held wallets, plus a contract audit.
