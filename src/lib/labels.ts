@@ -2,11 +2,11 @@ import type { AgentKind, JobStatus, SpendStatus, TxKind, TxStatus } from "./type
 
 /** What each agent is called on screen. */
 export const AGENT_LABEL: Record<AgentKind, string> = {
-  coordinator: "Coordinator agent",
-  research_analyst: "Research agent",
-  content_strategist: "Writing agent",
-  graphic_designer: "Design agent",
-  web_developer: "Web agent",
+  coordinator: "Coordinator",
+  research_analyst: "Research analyst",
+  content_strategist: "Content strategist",
+  graphic_designer: "Graphic designer",
+  web_developer: "Web developer",
 };
 
 export const JOB_STATUS: Record<JobStatus, { label: string; tone: "blue" | "yellow" | "green" | "red" | "grey"; next: string }> = {

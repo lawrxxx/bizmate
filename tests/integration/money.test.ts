@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { TransactionBuilder } from "@stellar/stellar-sdk";
+import { Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ChainTx, Job, Task } from "@/lib/types";
 import { must, serviceDb } from "@/server/db";
 import { stellarEnv } from "@/server/env";
 import { acceptWork, ledgerFor, payForJob, reportProblem } from "@/server/jobs";
 import { reconcileSpending } from "@/server/finance/spending";
-import { NETWORK_PASSPHRASE, arbiter, operator, rpcServer, spender } from "@/server/stellar/config";
+import { NETWORK_PASSPHRASE, arbiter, operator, rpcServer, spender, usdc } from "@/server/stellar/config";
 import { driveNext, getTxByKey, queueTx, settle } from "@/server/stellar/driver";
 import { buildAndSign, readJob } from "@/server/stellar/escrow";
-import { usdcBalance } from "@/server/stellar/wallets";
+import { activate, usdcBalance } from "@/server/stellar/wallets";
 import { type Customer, acceptedJob, fundWallet, getJob, newAddress, newCustomer } from "../support/fixtures";
 
 process.env.LLM_PROVIDER ||= "openai-compatible";
@@ -27,8 +27,25 @@ const paid = async () => { const j = await acceptedJob(c); await payForJob(j, c.
 const vendor = async () => ((await must(db().from("vendors").insert({
   name: "Test", capability: "page_check", url: `http://localhost/${randomUUID()}`, pay_to: newAddress(), max_price: 10_000_000, agents: ["research_analyst"], active: false,
 }).select().single())) as { id: string; pay_to: string });
-const ask = async (job: Job, amount: bigint) => {
-  const v = await vendor();
+/** A service with a real account that can receive test USDC. */
+const vendorThatCanBePaid = async () => {
+  const kp = Keypair.random();
+  await activate(kp);
+  return (await must(db().from("vendors").insert({
+    name: "Test", capability: "page_check", url: `http://localhost/${randomUUID()}`, pay_to: kp.publicKey(), max_price: 10_000_000, agents: ["research_analyst"], active: false,
+  }).select().single())) as { id: string; pay_to: string };
+};
+/** Pays straight from the spending account, the way a crash would leave it: on the network, unknown to the app. */
+async function payFromSpender(to: string, amount: string): Promise<string> {
+  const tx = new TransactionBuilder(await rpcServer().getAccount(spender().publicKey()), { fee: "10000", networkPassphrase: NETWORK_PASSPHRASE })
+    .addOperation(Operation.payment({ destination: to, asset: usdc(), amount })).setTimeout(60).build();
+  tx.sign(spender());
+  const sent = await rpcServer().sendTransaction(tx);
+  expect((await rpcServer().pollTransaction(sent.hash, { attempts: 30 })).status).toBe("SUCCESS");
+  return sent.hash;
+}
+const ask = async (job: Job, amount: bigint, to?: { id: string; pay_to: string }) => {
+  const v = to ?? await vendor();
   const task = ((await must(db().from("tasks").select("*").eq("job_id", job.id).eq("kind", "work"))) as Task[])[0]!;
   return ((await must(db().from("spend_requests").insert({
     idempotency_key: randomUUID(), job_id: job.id, task_id: task.id, agent: task.agent, vendor_id: v.id, pay_to: v.pay_to, amount: amount.toString(), purpose: "test",
@@ -86,6 +103,21 @@ describe("budget", () => {
     expect(await status(b)).toBe("returning");
     expect((await settle(`spend:${b}:return`, "test")).status).toBe("confirmed");
     expect(await status(b)).toBe("returned");
+  });
+  it("one payment found on the network is booked once, and the other request's money comes back", async () => {
+    // Two requests for the same amount to the same service. Only one was really paid before a crash.
+    const job = await paid(), v = await vendorThatCanBePaid();
+    const ids = [await ask(job, 1_000_000n, v), await ask(job, 1_000_000n, v)];
+    for (const id of ids) { await approve(id); await settle(`spend:${id}:release`, "test"); }
+    const hash = await payFromSpender(v.pay_to, "0.1000000");
+    await reconcileSpending(-1000);
+    for (const id of ids) if (await getTxByKey(`spend:${id}:return`)) await settle(`spend:${id}:return`, "test");
+    const rows = (await must(db().from("spend_requests").select("status").in("id", ids))) as { status: string }[];
+    expect(rows.map((r) => r.status).sort()).toEqual(["paid", "returned"]);
+    const booked = (await must(db().from("chain_transactions").select("status").eq("tx_hash", hash))) as { status: string }[];
+    expect(booked).toEqual([{ status: "confirmed" }]);
+    expect((await ledgerFor({ jobId: job.id }))).toMatchObject({ escrow: PRICE - 1_000_000n, agent_spending: 0n, vendor: 1_000_000n });
+    expect(await readJob(job.id)).toMatchObject({ spent: 1_000_000n });
   });
   it("the contract refuses an over-limit payment even if our own checks are skipped", async () => {
     const job = await paid(), id = await ask(job, 1n);

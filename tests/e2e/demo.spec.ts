@@ -23,3 +23,16 @@ test("the app's own pages send visitors to sign in", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   }
 });
+
+test("the contract on public testnet refuses to break its own rules", async ({ page }) => {
+  await page.goto("/demo");
+  const box = page.locator("#limits");
+  for (const [ask, says] of [
+    ["Buy a page check for 0.05", "Allowed"], ["Pay an earlier purchase again", "PaymentExists"], ["Send 0.05 to an unknown address", "PayeeNotAllowed"],
+    ["Spend 5.00 in one go", "OverPaymentLimit"], ["Spend another 0.50", "OverSpendLimit"], ["Pay ourselves before the work is done", "WrongStatus"],
+  ] as const) {
+    await box.getByRole("button", { name: ask }).click();
+    await expect(box.getByRole("status")).toContainText(says, { timeout: 15_000 });
+    await expect(box.getByRole("status")).toContainText("Nothing was sent");
+  }
+});

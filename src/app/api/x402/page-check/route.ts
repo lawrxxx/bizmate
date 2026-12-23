@@ -15,5 +15,5 @@ export async function POST(req: Request) {
   if (Number(req.headers.get("content-length") ?? 0) > 700_000) return Response.json({ error: "Too large" }, { status: 413 });
   const body = PageCheckRequest.safeParse(await req.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Send { html, css }" }, { status: 400 });
-  return charge(req, "Independent check of one web page", () => checkPage(body.data.html, body.data.css));
+  return charge(req, "Check of one web page", () => checkPage(body.data.html, body.data.css));
 }

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { BuiltOnStellar, Logo, TestStrip } from "@/components/brand";
+import { GuardCheck } from "@/components/guard-check";
 import { Address, TestnetLabel } from "@/components/testnet";
 import { Button } from "@/components/ui/button";
+import { GUARD_JOB } from "@/lib/guard-job";
 import { TX_LABEL } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { RECORDED_RUN } from "@/lib/recorded-run";
@@ -22,11 +24,11 @@ const price = formatMoney(expandServices(["website"]).reduce((n, s) => n + SERVI
 const STEPS: { title: string; you: string; behind: string; chain?: boolean }[] = [
   { title: "Create a demo account", you: "Type any name and unlock your device.", behind: "Your passkey becomes the only signer on a new smart account. No email, wallet app or seed phrase.", chain: true },
   { title: "Pick a business", you: `Use the sample business, ${SAMPLE_BUSINESS.name}, or describe your own.`, behind: "Stored in the database for your account only. Nothing about it goes on-chain." },
-  { title: "Create a job", you: "Send the sample job as it is.", behind: "The coordinator agent writes a proposal and splits the job into steps. Prices come from fixed code, not from the AI." },
+  { title: "Create a job", you: "Send the sample job as it is.", behind: "The coordinator writes a proposal and splits the job into steps. Prices come from fixed code, not from the AI." },
   { title: "Get test USDC", you: "Press the button on the job page.", behind: "The prototype sends you test USDC from its own testnet account.", chain: true },
   { title: "Fund the escrow", you: `Approve ${price} with your passkey.`, behind: "Your signature covers this job and this amount only. A Soroban contract then holds the payment.", chain: true },
-  { title: "Watch the agents work", you: "Leave the job page open, or come back later.", behind: "Research, writing, design and web agents run in order, and each builds on what came before." },
-  { title: "See an agent ask to spend", you: "Look at Agent spending on the job page.", behind: "The web agent asks to buy a page check. Fixed rules run first, then the AI CFO, then the contract's own limits. Only then is it paid, over x402.", chain: true },
+  { title: "Watch the work happen", you: "Leave the job page open, or come back later.", behind: "The research analyst looks into the market, the content strategist writes from that, the graphic designer draws the look, and the web developer builds with all of it." },
+  { title: "See an agent ask to spend", you: "Look at Agent spending on the job page.", behind: "The web developer asks to buy a page check. Fixed rules run first, then the AI CFO, then the contract's own limits. Only then is it paid, over x402.", chain: true },
   { title: "Check the work", you: "Open the website and download the files. Ask for changes if you like.", behind: "The contract records that the work was delivered. The files themselves stay off-chain.", chain: true },
   { title: "Accept and settle", you: "Approve once more with your passkey.", behind: "The contract pays out what is left and closes the job. If you report a problem instead, the escrow locks until someone decides.", chain: true },
 ];
@@ -35,6 +37,7 @@ const REAL: [string, string][] = [
   ["Real", "The passkeys, smart accounts, escrow contract, spending rules, agents and files. This is the working app, not a mock-up."],
   ["Testnet only", "Every payment. The transactions are real, but test USDC has no value and can't be cashed out. The app refuses to run on Stellar's public network."],
   ["Sample", `${SAMPLE_BUSINESS.name}, the sample job and the prices. They're made up for the demo.`],
+  ["Run by us", "The page check the web developer buys. No outside seller fits yet, so this app sells it to itself through a separate address. The check, the x402 payment and the limits on it are real."],
   ["Not a live service", "BizMate isn't trading and has no paying customers. Disputes are decided by hand, so on the demo they can wait a while. The contracts haven't been audited."],
 ];
 
@@ -61,7 +64,7 @@ export default async function Demo() {
         <section className="grid items-start gap-10 pt-10 pb-16 lg:grid-cols-[1.4fr_1fr]">
           <div>
             <h1 className="text-[clamp(2.4rem,5vw,3.6rem)] leading-none tracking-[-0.03em]">How the demo works</h1>
-            <p className="mt-6 max-w-xl text-xl leading-relaxed">BizMate is a working prototype. AI agents take on a business job, and Stellar holds the payment and enforces what they may spend.</p>
+            <p className="mt-6 max-w-xl text-xl leading-relaxed">BizMate is a working prototype. An AI team takes on a job for a small business, and a contract on Stellar holds the payment and limits what the team may spend.</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               {signIn ? <Button asChild size="lg"><Link href="/signup">Start the demo</Link></Button> : <Button asChild size="lg"><a href="#run">See a recorded run</a></Button>}
               <p className="text-pencil">{signIn ? "You need a browser with passkeys. Nothing to install or pay for." : "Sign-in isn't switched on for this copy yet."}</p>
@@ -85,6 +88,18 @@ export default async function Demo() {
               </li>
             ))}
           </ol>
+        </section>
+
+        <section id="limits" aria-labelledby="limits-title" className="grid gap-10 pb-20 lg:grid-cols-[18rem_1fr]">
+          <div>
+            <h2 id="limits-title" className="text-4xl">Try to overspend</h2>
+            <p className="mt-4 text-pencil">The AI can&apos;t break the spending rules, and neither can our own backend. Ask the contract for something as if you held the backend&apos;s key.</p>
+            <p className="mt-3 text-pencil">This is a real funded job on testnet: 15.00 paid in, up to 1.50 of it for agents, and 1.25 of that already spent. Each try is a simulation against the contract, so nothing moves.</p>
+          </div>
+          <div className="sheet self-start border-ink/60">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/60 px-5 py-3"><h3 className="text-lg">Escrow <Address of={GUARD_JOB.contract} className="font-semibold" /></h3><TestnetLabel /></div>
+            <GuardCheck />
+          </div>
         </section>
 
         <section id="run" aria-labelledby="run-title" className="grid gap-10 pb-20 lg:grid-cols-[18rem_1fr]">

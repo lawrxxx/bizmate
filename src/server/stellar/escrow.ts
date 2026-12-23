@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   Account, Address, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
+import { CONTRACT_ERRORS } from "@/lib/escrow-errors";
 import type { ChainTx, Passkey } from "@/lib/types";
 import { maybe, must, serviceDb } from "../db";
 import { passkeyEnv, stellarEnv } from "../env";
@@ -12,12 +13,6 @@ import {
 } from "./smart-account";
 import { customerKeypair } from "./wallets";
 
-/** Mirrors the Error enum in contracts/escrow/src/lib.rs. */
-export const CONTRACT_ERRORS: Record<number, string> = {
-  1: "JobExists", 2: "JobNotFound", 3: "InvalidAmount", 4: "InvalidLimits", 5: "InvalidDeadline", 6: "WrongStatus",
-  7: "PaymentExists", 8: "PaymentNotFound", 9: "PaymentAlreadyReturned", 10: "PayeeNotAllowed",
-  11: "OverPaymentLimit", 12: "OverSpendLimit", 13: "NotAllowed", 14: "TooEarly", 15: "Paused",
-};
 export const CHAIN_STATUS = ["AwaitingFunds", "Funded", "Delivered", "Disputed", "Settled", "Refunded"] as const;
 
 /** Ids on chain are one-way hashes, so nothing public points back to a customer. */

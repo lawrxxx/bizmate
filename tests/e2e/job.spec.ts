@@ -52,10 +52,10 @@ async function everyLinkIsTestnet(page: Page) {
 async function describeBusiness(page: Page, name: string) {
   await page.getByText("Describe your own business instead").click();
   await page.getByLabel("Business name").fill(name);
-  await page.getByLabel("Type of business").fill("Bakery");
+  await page.getByLabel("Type of business").fill("Restaurant");
   await page.getByLabel("What do you do?").fill("We bake sourdough, rolls and buns by hand every morning.");
   await page.getByLabel("Where are you based?").fill("Leith, Edinburgh");
-  await page.getByLabel("Email for your customers").fill("hello@alderbakery.example");
+  await page.getByLabel("Email for your customers").fill("hello@fennelrow.example");
   await page.getByRole("button", { name: "Save and continue" }).click();
 }
 
@@ -94,13 +94,13 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   await page.getByRole("button", { name: "Use the sample business" }).click();
 
   // What they wrote before signing up is still there.
-  await expect(page.getByLabel("What do you need done?")).toHaveValue(/website for our bakery/);
+  await expect(page.getByLabel("What do you need done?")).toHaveValue(/opening a restaurant/);
   await page.getByRole("checkbox", { name: /^Website/ }).check();
   await shot(page, "03-request");
   await page.getByRole("button", { name: "Get a proposal" }).click();
 
   await expect(page.getByRole("heading", { name: "Your proposal is ready" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Website for Alder Bakery" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Website for Fennel Row" })).toBeVisible();
   await shot(page, "04-proposal");
   await page.getByRole("button", { name: "Go ahead for 15.00 test USDC" }).click();
 
@@ -109,7 +109,7 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   await expect(page.getByText("Your balance: 20.00 test USDC")).toBeVisible();
   await shot(page, "05-payment");
   await page.getByRole("button", { name: "Pay 15.00 test USDC" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Website for Alder Bakery");
+  await expect(page.getByRole("dialog")).toContainText("Website for Fennel Row");
   await shot(page, "05b-approve");
   await page.getByRole("button", { name: "Approve 15.00 test USDC" }).click();
   await expect(page.getByRole("heading", { name: "The work" })).toBeVisible();
@@ -140,7 +140,7 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
 
   // The website opens, sealed off from the app.
   const site = page.frameLocator('iframe[title="Preview of your website"]');
-  await expect(site.getByRole("heading", { level: 1 })).toHaveText("Bread, baked round the corner");
+  await expect(site.getByRole("heading", { level: 1 })).toHaveText("Dinner, a short walk away");
   await expect.poll(() => site.locator(".hero img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await expect.poll(() => site.locator("h1").evaluate(() => document.fonts.check('700 20px "Bitter"'))).toBe(true);
   await page.waitForTimeout(800);
@@ -157,10 +157,10 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   // One round of changes.
   await page.getByRole("button", { name: "Ask for changes" }).click();
   await shot(page, "08-changes");
-  await page.getByLabel("What should be different?").fill("Please make the headline say warm bread every morning.");
+  await page.getByLabel("What should be different?").fill("Please make the headline say your table is nearly ready.");
   await page.getByRole("button", { name: "Send changes" }).click();
   await expect(page.getByText("Your changes are done and ready to review.")).toBeVisible({ timeout: 60_000 });
-  await expect(page.frameLocator('iframe[title="Preview of your website"]').getByRole("heading", { level: 1 })).toHaveText("Warm bread every morning");
+  await expect(page.frameLocator('iframe[title="Preview of your website"]').getByRole("heading", { level: 1 })).toHaveText("Your table is nearly ready");
 
   // Nobody else can see any of it.
   const other = await (await browser.newContext()).newPage();

@@ -41,7 +41,7 @@ export function priceFor(services: Service[]) {
 const PlanSchema = z.object({
   can_do: z.boolean().describe("False only if the request is outside our four services, or unlawful, deceptive or harmful"),
   why_not: z.string().max(400).describe("If can_do is false, a kind explanation for the customer. Otherwise empty."),
-  title: z.string().min(4).max(80).describe('A short name for the job, like "Website for Alder Bakery"'),
+  title: z.string().min(4).max(80).describe('A short name for the job, like "Website for Fennel Row"'),
   services: z.array(z.enum(SERVICE_IDS as [Service, ...Service[]])).max(4),
   summary: z.string().min(40).max(900).describe("What we will do and what they get, written to the customer as 'you'"),
   deliverables: z.array(z.string().min(5).max(200)).min(1).max(10),

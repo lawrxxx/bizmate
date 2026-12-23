@@ -18,7 +18,7 @@ export default async function Onboarding() {
       <main className="mx-auto max-w-2xl px-5 py-8">
         <Logo />
         <h1 className="mt-8 text-3xl">Pick a business for the demo</h1>
-        <p className="mt-2 max-w-prose text-pencil">The agents need someone to work for. Use the made-up bakery to get going, or describe a business of your own. Only you can see this account.</p>
+        <p className="mt-2 max-w-prose text-pencil">The agents need someone to work for. Use the made-up restaurant to get going, or describe a business of your own. Only you can see this account.</p>
         <section className="sheet triplicate mt-7 mr-2.5 border-ink/60 p-6 sm:p-8" aria-labelledby="sample-title">
           <div className="flex items-baseline justify-between gap-4"><h2 id="sample-title" className="text-2xl">{sample.name}</h2><span className="label">Sample business</span></div>
           <p className="mt-2">{sample.description}</p>

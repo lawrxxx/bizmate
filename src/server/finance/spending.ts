@@ -32,12 +32,12 @@ export async function buyPageCheck(ctx: JobContext, task: Task, html: string, cs
     return { outcome: `No price: ${(e as Error).message}` };
   }
   try {
-    const request = await requestSpend(ctx, task, vendor, quote, "Independent check of the finished page before the customer sees it");
+    const request = await requestSpend(ctx, task, vendor, quote, "A second check of the finished page before the customer sees it");
     if (request.status !== "released") return { outcome: `Not bought: ${request.cfo_reason ?? request.status}` };
     const { data, txHash } = await payQuote(vendor.url, body, quote);
     await recordServicePayment(request, txHash);
     const report = PageReport.parse(data);
-    await note(ctx.job.id, "web_developer", `An independent page check scored your website ${report.score} out of 100.`);
+    await note(ctx.job.id, "web_developer", `The page check service scored your website ${report.score} out of 100.`);
     return { outcome: `Paid, scored ${report.score}`, report };
   } catch (e) {
     // Money already released is followed up by reconcileSpending.
@@ -147,8 +147,12 @@ export async function reconcileSpending(settledForMs = 3 * 60_000): Promise<numb
 async function reconcileOne(r: SpendRequest) {
   const db = serviceDb();
   const release = (await getTxByKey(`spend:${r.id}:release`))!;
-  const used = new Set(((await must(db.from("chain_transactions").select("tx_hash").eq("kind", "service_payment"))) as Pick<ChainTx, "tx_hash">[]).map((x) => x.tx_hash));
-  const hit = (await findTransfers(spender().publicKey(), r.pay_to, BigInt(r.amount), release.ledger!)).find((t) => !used.has(t.hash));
+  const seen = await findTransfers(spender().publicKey(), r.pay_to, BigInt(r.amount), release.ledger!);
+  // Ask only about these transfers. Reading every past payment would silently stop at the database's row limit.
+  const booked = seen.length
+    ? (await must(db.from("chain_transactions").select("tx_hash").in("tx_hash", seen.map((t) => t.hash)))) as Pick<ChainTx, "tx_hash">[] : [];
+  const used = new Set(booked.map((x) => x.tx_hash));
+  const hit = seen.find((t) => !used.has(t.hash));
   if (hit) return bookServicePayment(r, hit);
   const moved = await must(db.from("spend_requests").update({ status: "returning" }).eq("id", r.id).eq("status", "released").select("id"));
   if (!(moved as unknown[]).length) return;

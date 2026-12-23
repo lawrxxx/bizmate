@@ -6,7 +6,7 @@ export function BusinessFields({ value }: { value?: Business }) {
     <>
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField name="name" label="Business name" defaultValue={value?.name} required maxLength={120} />
-        <TextField name="industry" label="Type of business" placeholder="Bakery, plumber, yoga studio" defaultValue={value?.industry} required maxLength={120} />
+        <TextField name="industry" label="Type of business" placeholder="Restaurant, plumber, yoga studio" defaultValue={value?.industry} required maxLength={120} />
       </div>
       <AreaField name="description" label="What do you do?" hint="In your own words. The agents use this in everything they make." defaultValue={value?.description} required maxLength={2000} />
       <AreaField name="customers" label="Who are your customers?" optional className="min-h-20" defaultValue={value?.customers} maxLength={600} />

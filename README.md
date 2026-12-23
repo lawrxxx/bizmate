@@ -1,97 +1,106 @@
 # BizMate
 
-A working hackathon prototype that shows how AI agents can coordinate business work and handle money within limits set on Stellar. Someone describes a job, agents plan it and do it, payment waits in a Soroban escrow, and it is released when the work is accepted.
+**BizMate is an AI-powered services company for small businesses.** An owner says what they need. Behind one front desk, a research analyst, a content strategist, a graphic designer and a web developer, all AI agents, plan it, do it and hand it over. The payment waits in a Soroban escrow on Stellar until the owner accepts the work.
 
-BizMate is not operating as a business. **Everything on-chain happens on Stellar testnet**, with test USDC that has no value. The code refuses to run against any other Stellar network.
+It is a hackathon prototype for Stellar Hacks: Full Orbit. It runs only on **Stellar testnet**, with test USDC that has no value, and isn't trading as a business.
 
-## Try the demo
+**Live:** https://bizmate-two.vercel.app, starting with [how the demo works](https://bizmate-two.vercel.app/demo)
 
-`/demo` in the app explains each step, says which parts are switched on for that copy, and lists a recorded run whose transactions you can look up. You need a browser that supports passkeys.
+## The problem, and who it's for
 
-1. **Create a demo account.** Any name. Your passkey becomes the only signer on a new Stellar smart account.
-2. **Use the sample business.** Alder Bakery is made up. Each visitor gets a separate account and sees nobody else's data.
-3. **Send the sample job** and accept the proposal.
-4. **Add 20 test USDC** with the button, then **approve 15** with your passkey to fund the escrow.
-5. **Watch the job page.** It shows each agent's step, every transaction in its real state, what the escrow contract says right now, and each spending request with the rules and the AI CFO's decision.
-6. **Check the website, then accept it** with your passkey. The contract settles.
+A restaurant about to open needs a website. That means someone to look at the market, write the words, draw the logo and build the pages. The owner either hires those people and keeps them in step, or does it after closing time with a handful of AI tools, carrying everything from one to the next.
 
-What is what:
+BizMate takes the whole job for one price. That raises a new question: if AI agents do the work and can spend money along the way, what stops them from spending too much, paying the wrong person, or being paid for nothing?
 
-| | |
+**Stellar answers it.** The limits are in a contract, not in a prompt:
+
+- The customer's payment is locked to one job, with a spending limit fixed before any work starts.
+- An agent can ask to buy something. Fixed rules and an AI CFO review it, and then the contract checks it again. No agent holds a key.
+- The backend key that runs jobs can't go over the limit, pay an account that isn't on the list, pay the same request twice, or release the payment to us. Only the customer's acceptance does that, or a dispute decision, which takes a separate key. In this prototype both keys sit on the same server (see [Limits](#limits)).
+- The customer approves with a passkey on a Stellar smart account. There is no wallet to install and no seed phrase.
+
+## Check it in two minutes
+
+1. **Try to break the rules.** On [the demo page](https://bizmate-two.vercel.app/demo#limits), ask a funded testnet contract to overspend, and read its answer.
+2. **Run the money flow yourself.** No keys, `.env`, database or faucet. It takes a bit over a minute:
+
+   ```
+   npm install
+   npm run demo
+   ```
+
+   It deploys the escrow from this repository to public testnet, takes one job to acceptance and one to a refund, tries to break the rules in between, and prints an explorer link for every step. It fails if the contract lets anything through.
+3. **Look up the recorded run** below.
+
+## What works, and what doesn't yet
+
+| | Status |
 | --- | --- |
-| Real | Passkeys, smart accounts, escrow, spending rules, agents, files |
-| Real, on testnet | Every payment. A transaction is only called confirmed after the network confirms it. Until then it shows as waiting or pending |
-| Sample | Alder Bakery, the sample job and the prices |
-| By hand | Disputes. Staff decide them in the staff area |
+| Escrow contract: fund, limited spending, deliver, accept, dispute, refund, reclaim | Works on public testnet. 15 contract tests |
+| Passkey sign-up, smart account and passkey-approved payments | Works on public testnet, tested in a browser with a virtual passkey. Not yet tried on a real phone |
+| Agent spending: rules, AI CFO, budget lock, contract, x402 payment | Works on public testnet |
+| The x402 seller | Run by us. The app sells the page check to itself through a separate address. The check and the payment are real |
+| The four agents, from request to finished website | The code runs end to end, but so far only with **scripted model answers**. It has not been run with a live AI model yet |
+| Sign-in and jobs on the live site | **Not switched on yet.** It has no database or keys. The demo page and the contract check work |
+| Audit | None. Not for real money |
 
-### What keeps it on testnet
+## On-chain references
 
-- The testnet passphrase is fixed in code and is part of every signature, so nothing signed here is valid on the public network.
-- Network addresses in the settings must be testnet or local, and the issuer of real USDC is refused. A wrong value switches payments off. There is no fallback.
-- The app asks the RPC server which network it is before it builds, simulates or sends anything.
-- Agent payments accept only `stellar:testnet`. Explorer links are built in one place, for testnet (`src/lib/testnet.ts`).
-- `tests/unit/testnet.test.ts` checks all of this.
+All on Stellar testnet.
+
+| Contract | Address |
+| --- | --- |
+| Escrow, for the live site | [`CABUPVSGSGDR62YB2BML72CI5SVVSPBUJ7VR3E6JYO3QRU524W5GHN5V`](https://stellar.expert/explorer/testnet/contract/CABUPVSGSGDR62YB2BML72CI5SVVSPBUJ7VR3E6JYO3QRU524W5GHN5V) |
+| Account recovery, for the live site | [`CCAWU44JHSFK7HPPGUMBPJWTRZERK7TWUNBIBT2ACX46VPXYLVU72U5B`](https://stellar.expert/explorer/testnet/contract/CCAWU44JHSFK7HPPGUMBPJWTRZERK7TWUNBIBT2ACX46VPXYLVU72U5B) |
+| Escrow, used by the recorded run | [`CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ`](https://stellar.expert/explorer/testnet/contract/CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ) |
+| Escrow, with the open job on the demo page | [`CBNUGCN456IOQVELB2GRHZ4XEK5P4PGQ3GQJ4MKUOHHXG4TGAOMJJIR2`](https://stellar.expert/explorer/testnet/contract/CBNUGCN456IOQVELB2GRHZ4XEK5P4PGQ3GQJ4MKUOHHXG4TGAOMJJIR2) |
+| Passkey checker, by OpenZeppelin | [`CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F`](https://stellar.expert/explorer/testnet/contract/CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F) |
+
+**The recorded run.** One restaurant website job through the whole app on 23 December 2026, driven by the browser test with scripted model answers and paid in Circle's testnet USDC:
+
+| Step | Amount | Transaction |
+| --- | --- | --- |
+| Customer's smart account opened |  | [`fdad6e9576…`](https://stellar.expert/explorer/testnet/tx/fdad6e95761ce2c23ed3097190332b2f98c7c1065f66e0e7defe58236395450b) |
+| Test USDC added | 20.00 | [`c31e753e93…`](https://stellar.expert/explorer/testnet/tx/c31e753e93c6a7bafea0a6de0c0804ac183af3f558f5e79962c3343295de7cd1) |
+| Job registered with the escrow |  | [`427506f3d3…`](https://stellar.expert/explorer/testnet/tx/427506f3d3b39fb4df778faf13a9a0c893375de121f7ca3a871b5068ad2bc9fe) |
+| Customer funds the escrow | 15.00 | [`be069adc8b…`](https://stellar.expert/explorer/testnet/tx/be069adc8b8134e714c5be508d9607015742fe73c8e742bec665b24ccd236fbd) |
+| Escrow releases money for the agent's purchase | 0.05 | [`0e80aae412…`](https://stellar.expert/explorer/testnet/tx/0e80aae41279e69dd69cac6bef1aa0571228637815f168593e514ecfcf40a00b) |
+| x402 service paid | 0.05 | [`0ebb9e45cc…`](https://stellar.expert/explorer/testnet/tx/0ebb9e45cc2e54b650b30d967b0b98fd3d47308a93662c81fac3adfc5e0faf9a) |
+| Work marked as delivered |  | [`442515c80b…`](https://stellar.expert/explorer/testnet/tx/442515c80bb4e7fc5b0b142afe1a530bc688a96218d36ffa3bbec69e8bb93622) |
+| Customer accepts, escrow settles | 14.95 | [`657f2fd217…`](https://stellar.expert/explorer/testnet/tx/657f2fd217bfaf8c547d300d65d04a6183afa6e1f97d082af4ed61d0d8ae2cdf) |
 
 ## How it works
 
 ```
-Customer ── Next.js app ── Postgres (Supabase) ── worker ── agents ── files (Supabase Storage)
-                               │                    │
-                               │                    ├── AI model (Gemini, Groq, Claude or any OpenAI-compatible API)
-                               │                    └── payment driver ── escrow contract (Soroban) ── USDC
-                               └── row level security on every table
+Customer ── app ── coordinator ── research ── words ── design ── website
+              │                                                     │ asks to buy something
+              │                              rules ── AI CFO ── budget lock
+              │ passkey approval                                    │ approved
+              └────────────── Soroban escrow on Stellar ────────────┴── x402 payment
 ```
 
-- **State** lives in Postgres. `tasks` and `chain_transactions` are queues with leases, so work survives crashes and restarts.
-- **The worker** (`/api/worker`) runs one turn per call and calls itself while there is more to do. An open job page nudges it, and a daily cron is the safety net.
-- **Agents** (`src/server/agents`): the coordinator writes the proposal, sets up the steps and their order, plans change requests and hands over. The researcher uses OpenStreetMap, Wikipedia, the customer's own site and, optionally, web search. The writer, designer and web developer build on each other's output.
-- **Nothing is marked done on the model's word.** Research may only cite sources that were really fetched. Drawings are sanitised and rendered. Websites are checked for missing files, dead links, invented contact details, labels and phone layout, and go back for repair until they pass.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the diagrams, the money path, sign-in, the contract's roles and the database. [docs/DEMO.md](docs/DEMO.md) is a script for showing it.
 
-### Money
-
-Amounts are whole numbers of 0.0000001 USDC. Each payment goes through a queue row with a unique key, and the signed transaction is saved before it is sent. A crash resends the same transaction, never a new one. The ledger only changes after the network confirms.
-
-An agent that wants to buy something passes four gates:
-
-1. **Rules** in code (`src/server/finance/policy.ts`): 11 checks covering job, step, service, payee, token, price and budget.
-2. **AI CFO** (`cfo.ts`): can approve or hold what the rules allow. It can't overrule them. If the model is down, requests up to 0.10 test USDC pass on the rules alone and larger ones are held.
-3. **Database lock** (`approve_spend`): two requests can't both use the last of a budget.
-4. **The contract**: enforces per-payment and per-job limits and an allow-list of payees.
-
-Agents never see a key. Outside services are paid over [x402](https://www.x402.org), and a payment is only booked once that exact transfer is found on the network. Money released but not spent returns to the job.
-
-### Signing in and approving
-
-People sign up with a name and a passkey. There is no email, password, seed phrase or wallet to install. As it ships, a passkey is the only way in, so nothing here needs an email sender.
-
-- **The passkey** is checked on the server (`src/server/passkeys`): our own web address, a face, finger or PIN check, and a challenge that works once, for five minutes, in the browser that asked for it. Only public keys are stored.
-- **The account** is an OpenZeppelin smart account on Stellar, handled with Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit). Its only signers are the customer's passkeys. The server works out its address itself, never takes one from the browser, and only marks it ready after reading back from the network that the passkey controls it.
-- **The session** is a normal Supabase session, so row level security works as before. Ours adds limits: 14 days at most, 3 days idle, and sign-out from other devices. A token fetched straight from Supabase can't read anything for someone who has a passkey.
-- **Money needs its own signature.** Being signed in only lets you look. Paying, accepting and reporting a problem each ask for the passkey again, and the signature covers that exact call, job and amount. The network refuses it for anything else. The escrow contract, spending rules and staff roles still apply on top.
-- **Fees** are paid by a sponsor account that holds only XLM. It can't move customer money.
-- **Losing a passkey.** People are asked to add a second one on another device. Someone who loses every passkey can't be let back in unless email is on.
-- **Recovery by email** (`contracts/recovery`, off by default): a code sent to the recovery email lets someone make a new passkey, which the contract refuses for two days. Signing in with an existing passkey stops it, and so does a button shown on every page. The app's recovery key can announce a new passkey but can't shorten the wait.
-
-`EMAIL_SIGN_IN=on` adds email and password sign-in, and recovery by email. It needs a real email sender. People who signed up with email and password keep that, their jobs and their balance. Without a passkey, money needs the password again. In settings they can add a passkey, move their balance over, and turn the password off.
-
-If the four passkey variables are missing and email is off, sign-in pages say so and point to `/demo`.
-
-### Escrow contract (`contracts/escrow`)
-
-| Who | Can |
+| Where | What |
 | --- | --- |
-| Customer | `fund`, `accept`, `dispute`, `reclaim` after the deadline |
-| Operator (app) | `create_job`, `spend` within limits, `deliver`, `refund` |
-| Arbiter (app, staff decisions) | `resolve` a dispute |
-| Admin (offline key) | `set_role`, `set_payee`, `set_paused` |
+| `contracts/escrow`, `contracts/recovery` | The two Soroban contracts and their tests |
+| `src/server/agents` | The coordinator and the four agents |
+| `src/server/finance` | Spending rules, AI CFO, x402 buyer and seller |
+| `src/server/stellar` | Signing, sending and confirming transactions, smart accounts |
+| `src/server/passkeys` | Passkey checks, sessions and approvals |
+| `supabase/migrations` | Tables, money functions, access rules |
 
-Money can leave a job only to the treasury (after `accept` or `resolve`), back to the customer, or to an allowed payee within the limits. Only hashes, amounts and addresses go on-chain.
+## How to run
 
-### Database (`supabase/migrations`)
+### Just the contract
 
-`0001` tables, `0002` functions for anything that touches money or status, `0003` security. Customers can read their own business and nothing else. All writes go through the server. `0004` and `0005` add passkeys, sessions and recovery without changing existing rows. `0006` only changes the wording of job notes. `ledger_entries` and `audit_logs` are append-only. `wallet_keys` (AES-256-GCM encrypted) can't be read by customers.
+`npm install && npm run demo`. Needs Node 22+ and nothing else.
 
-## Set up
+### The site without accounts
+
+`npm install && npm run dev`, then open http://localhost:3000/demo. With no settings, sign-in stays off and the page says so. The live contract check works.
+
+### The whole app
 
 You need Node 22+, a Supabase project (free plan) and an AI model key. Google AI Studio and Groq have free tiers.
 
@@ -126,6 +135,7 @@ You need Node 22+, a Supabase project (free plan) and an AI model key. Google AI
 
 | Command | Covers | Needs |
 | --- | --- | --- |
+| `npm run demo` | The escrow contract on public testnet | Internet |
 | `npm run test:contract` | The escrow and recovery contracts | Rust |
 | `npm test` | Money maths, spending rules, checks on agent output, staying on testnet | Nothing |
 | `npm run test:integration` | Data isolation, duplicate payments, budgets, crash recovery, disputes, passkeys, replayed and forged answers, sessions, account recovery | Local Supabase and Stellar |
@@ -147,10 +157,6 @@ The browser tests use a scripted stand-in for the AI model (`tests/support/llm-f
 
 To rebuild the contract: `stellar contract build` in `contracts/` (stellar-cli 30 or newer).
 
-## Testnet deployment
-
-The full customer journey was run against public Stellar testnet with Circle's testnet USDC. That test contract is `CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ`. Its keys are not in this repository, so run `npm run setup:stellar` to deploy your own.
-
 ## Limits
 
 - The Smart Account Kit is unaudited, and so are both contracts in this repository. Get them audited before using real money.
@@ -163,4 +169,4 @@ The full customer journey was run against public Stellar testnet with Circle's t
 - Uploaded files are kept for staff. Agents don't read them.
 - Websites are delivered as files. Hosting, online shops and booking systems are out of scope.
 - One business per account.
-- Stellar resets testnet from time to time. After a reset, run `npm run setup:stellar` again and re-record the run in `src/lib/recorded-run.ts`.
+- Stellar resets testnet from time to time. After a reset, run `npm run setup:stellar` again and re-record the run in `src/lib/recorded-run.ts` and the open job in `src/lib/guard-job.ts` (`npm run demo -- --leave-open`).

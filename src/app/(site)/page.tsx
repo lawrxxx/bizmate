@@ -2,10 +2,21 @@ import Link from "next/link";
 import { BuiltOnStellar, Logo, TestStrip } from "@/components/brand";
 import { TestnetLabel } from "@/components/testnet";
 import { Button } from "@/components/ui/button";
+import { AGENT_LABEL } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { MAX_REVISIONS, SERVICES, SERVICE_IDS, expandServices } from "@/lib/services";
 
 const websiteTotal = expandServices(["website"]).reduce((n, s) => n + SERVICES[s].price, 0n);
+
+/** The customer deals with one company. This only explains who does what behind it. */
+const TEAM = [
+  ["Coordinator", "Turns your request into a proposal, sets the order of work, and checks what comes back."],
+  [AGENT_LABEL.research_analyst, "Looks into your market, competitors and customers, and lists every source."],
+  [AGENT_LABEL.content_strategist, "Writes your words, starting from the research."],
+  [AGENT_LABEL.graphic_designer, "Draws the logo, colours and illustrations to fit your business."],
+  [AGENT_LABEL.web_developer, "Builds the website from those words and that design, then tests it."],
+  ["AI CFO", "Reviews every purchase the others ask for. It never holds the money."],
+] as const;
 
 export default function Home() {
   return (
@@ -26,7 +37,7 @@ export default function Home() {
           <div className="lg:pt-6">
             <h1 className="text-[clamp(2.6rem,6.2vw,4.6rem)] leading-[0.98] tracking-[-0.035em]">Hand over your to-do list.</h1>
             <p className="mt-6 max-w-md text-xl leading-relaxed">
-              BizMate is a working prototype of an AI team for small businesses. You say what you need, agents plan it and do it, and payment waits in a Stellar escrow until you accept the work.
+              BizMate is one company with an AI team behind it. A small business says what it needs, the team plans it and does it, and the payment stays in escrow until the work is accepted.
             </p>
           </div>
           <form action="/signup" className="sheet triplicate mr-2.5 border-ink/60">
@@ -36,7 +47,7 @@ export default function Home() {
             <div className="p-5">
               <label htmlFor="request" className="font-semibold">What do you need done?</label>
               <textarea id="request" name="request" rows={6} maxLength={1500} required minLength={20}
-                placeholder="We run a small bakery and need a website with our story, what we bake and how to find us."
+                placeholder="We're opening a restaurant and need a website with our story, the food we cook and how to find us."
                 className="mt-2 w-full resize-y rounded-sheet border border-ink/45 bg-paper px-3 py-2.5 text-lg leading-relaxed placeholder:text-pencil/80" />
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Button type="submit" size="lg">Get a proposal</Button>
@@ -46,10 +57,21 @@ export default function Home() {
           </form>
         </section>
 
+        <section id="why" className="border-t border-rule">
+          <div className="mx-auto max-w-6xl gap-16 px-5 py-20 lg:grid lg:grid-cols-[18rem_1fr]">
+            <h2 className="text-4xl">A website is never just a website</h2>
+            <div className="mt-6 grid max-w-2xl gap-5 text-lg leading-relaxed lg:mt-1">
+              <p>Someone has to look at the market, write the words, draw the logo and build the pages. A small business owner either hires each of those people and keeps them in step, or does it all after closing time.</p>
+              <p>AI tools make each piece quicker, but the owner is still the project manager, carrying everything from one tool to the next.</p>
+              <p><strong>BizMate takes the whole job.</strong> There&apos;s one request, one price and one place to look, and BizMate isn&apos;t paid until the owner says it&apos;s right.</p>
+            </div>
+          </div>
+        </section>
+
         <section id="prices" className="border-y border-rule bg-paper">
           <div className="mx-auto max-w-6xl gap-16 px-5 py-20 lg:grid lg:grid-cols-[18rem_1fr]">
             <div>
-              <h2 className="text-4xl">What the agents can do</h2>
+              <h2 className="text-4xl">What you can hand over</h2>
               <p className="mt-4 text-pencil">Fixed sample prices in test USDC. They show how a job is paid for and aren&apos;t an offer to buy.</p>
             </div>
             <div className="mt-10 lg:mt-1">
@@ -71,7 +93,7 @@ export default function Home() {
           <h2 className="max-w-xl text-4xl">You always know where your job stands</h2>
           <div className="mt-10 grid gap-10 lg:grid-cols-[1.25fr_1fr]">
             <figure className="sheet mr-2.5 border-ink/60 triplicate">
-              <figcaption className="flex items-baseline justify-between border-b border-ink/60 px-5 py-3"><span className="text-lg font-bold">Website for a bakery</span><span className="label">Sample job</span></figcaption>
+              <figcaption className="flex items-baseline justify-between border-b border-ink/60 px-5 py-3"><span className="text-lg font-bold">Website for a new restaurant</span><span className="label">Sample job</span></figcaption>
               <ol className="px-5">
                 {([["Research your market", "Done"], ["Write the words", "Done"], ["Design the look", "Working on it"], ["Build the website", "Up next"], ["Check everything and hand it over", "Up next"]] as const).map(([t, s], i) => (
                   <li key={t} className="flex items-center gap-4 border-b border-hair py-3.5 last:border-0">
@@ -83,11 +105,20 @@ export default function Home() {
             </figure>
             <ol className="grid content-start gap-7">
               {[["Tell us what you need", "A few sentences is plenty."], ["Read the proposal", "What you'll get, the price in test USDC, and anything assumed."],
-                ["Follow the agents", "Each step, payment and spending decision shows up on one page."],
+                ["Follow the work", "Each step, payment and spending decision shows up on one page."],
                 ["Check it before the escrow pays out", `Accept it, or ask for changes. Every job includes ${MAX_REVISIONS} rounds.`]].map(([t, d]) => (
                 <li key={t}><h3 className="text-xl">{t}</h3><p className="mt-1 text-pencil">{d}</p></li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        <section id="team" className="border-t border-rule bg-paper">
+          <div className="mx-auto max-w-6xl gap-16 px-5 py-20 lg:grid lg:grid-cols-[18rem_1fr]">
+            <div><h2 className="text-4xl">Who&apos;s on the job</h2><p className="mt-4 text-pencil">You deal with BizMate, not with each of them. They are AI agents, and they work from each other&apos;s results.</p></div>
+            <dl className="mt-10 border-t-2 border-ink lg:mt-1">
+              {TEAM.map(([who, what]) => <div key={who} className="grid gap-x-6 gap-y-1 border-b border-rule py-4 sm:grid-cols-[13rem_1fr]"><dt className="text-xl font-bold">{who}</dt><dd className="text-pencil">{what}</dd></div>)}
+            </dl>
           </div>
         </section>
 
@@ -97,7 +128,7 @@ export default function Home() {
             <div className="grid gap-5 text-lg leading-relaxed">
               <p>When you pay for a job, the test USDC goes into a Soroban escrow contract, set aside for that job alone. You sign for it with your passkey, and it&apos;s released when you accept the work.</p>
               <p>If something isn&apos;t right, report it. The escrow stays locked until a person has decided how to split it.</p>
-              <p>Agents can ask to buy a small outside service, like a check of a finished page. An AI CFO reviews each request, but it can&apos;t bend the rules: at most a tenth of the price, only to approved payees, enforced by the contract itself.</p>
+              <p>Agents can ask to buy a small outside service, like a check of a finished page. The AI CFO reviews each request, but the escrow contract has the last word: at most a tenth of the price, and only to accounts on its list. <Link className="link text-ink" href="/demo#limits">Try to overspend</Link>.</p>
             </div>
           </div>
         </section>
@@ -106,9 +137,9 @@ export default function Home() {
           <h2 className="text-4xl">Good to know</h2>
           <dl className="mt-8 grid gap-8 lg:mt-1">
             {[["Is BizMate a real business?", "Not today. It's a hackathon prototype that shows how AI agents can coordinate business work and handle money safely on Stellar. The app works, but it isn't taking on real customers."],
-              ["Who does the work?", "AI agents for research, writing, design and web, following a fixed process with checks at each step. Problems and disputes go to a person."],
+              ["Is there a person involved?", "AI agents, following a fixed process with checks at each step. Problems and disputes go to a person."],
               ["What do I get at the end?", "Real files: documents you can open in Word, logos and graphics, and a website you can open and keep."],
-              ["What can't the agents do?", "Online shops, booking systems and hosting. If you ask for one, the coordinator says so before you pay."],
+              ["What can't the agents do?", "Online shops, booking systems and hosting. If you ask for one, the proposal says so before you pay."],
               ["Is this real money?", "No. Payments are real transactions on Stellar's test network, but test USDC has no value. The app refuses to run on the public network."]].map(([q, a]) => (
               <div key={q} className="border-t border-rule pt-5"><dt className="text-xl font-bold">{q}</dt><dd className="mt-2 max-w-2xl text-pencil">{a}</dd></div>
             ))}
