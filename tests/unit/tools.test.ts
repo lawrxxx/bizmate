@@ -49,6 +49,7 @@ describe("website checks", () => {
     ["dead link", '<a href="#">x</a>', /goes nowhere/], ["dead section", '<a href="#zzz">x</a>', /no matching section/], ["placeholder", "<p>Lorem ipsum</p>", /placeholder/],
     ["two h1", "<h1>Again</h1>", /exactly one/], ["unlabelled field", '<input name="a">', /no label/], ["embedded page", '<iframe src="logo.svg"></iframe>', /not allowed/],
   ])("catches: %s", (_n, body, msg) => expect(checkSite({ "index.html": page(body) }, ["logo.svg"], facts).join("\n")).toMatch(msg));
+  it("reads text in neighbouring elements as separate words", () => expect(checkSite({ "index.html": page('<p>Find us out.</p><a href="mailto:hello@alder.test">hello@alder.test</a>') }, [], facts)).toEqual([]));
   it("catches a page that was cut off", () => expect(checkSite({ "index.html": page("").slice(0, -20) }, [], facts).join()).toMatch(/cut off/));
   it("reads the file format, with or without code fences", () => {
     expect(parseFiles("Sure!\n=== FILE index.html ===\n```html\n<p>1</p>\n```\n=== FILE styles.css ===\na{}\n")).toEqual({ "index.html": "<p>1</p>\n", "styles.css": "a{}\n" });

@@ -1,7 +1,7 @@
 import "server-only";
 import JSZip from "jszip";
 import { FONTS, fontFile } from "../tools/brand-render";
-import { checkSite, knownFacts, parseFiles, type SiteFiles } from "../tools/site-check";
+import { checkSite, knownFacts, parseFiles, siteMime, type SiteFiles } from "../tools/site-check";
 import { readableOn } from "../tools/svg";
 import { must, serviceDb } from "../db";
 import { buyPageCheck } from "../finance/spending";
@@ -105,11 +105,6 @@ Files that already exist beside your pages: fonts.css (loads both fonts), logo.s
   });
   return { files, checks: { rounds, paidCheck: bought.outcome } };
 }
-
-const MIME: Record<string, string> = {
-  html: "text/html", css: "text/css", js: "text/javascript", svg: "image/svg+xml", woff2: "font/woff2", png: "image/png",
-};
-export const siteMime = (name: string) => MIME[name.split(".").pop() ?? ""] ?? "application/octet-stream";
 
 async function saveSiteFile(ctx: JobContext, task: Task, name: string, body: Buffer | string) {
   await must(serviceDb().storage.from("files").upload(

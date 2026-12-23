@@ -1,6 +1,6 @@
-import { siteMime } from "@/server/agents/web";
 import { serviceDb } from "@/server/db";
 import { readPreviewToken } from "@/server/preview";
+import { siteMime } from "@/server/tools/site-check";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string; path: string[] }> }) {
   const { token, path } = await params;

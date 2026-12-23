@@ -2,7 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Resvg } from "@resvg/resvg-js";
-import opentype from "opentype.js";
+import { parse, type Font } from "opentype.js";
 import { cleanSvg, readableOn } from "./svg";
 
 /** Open-licensed fonts we can legally hand over with the finished files. */
@@ -19,12 +19,12 @@ const fontPath = (id: FontId, weight: 400 | 700, ext: "woff" | "woff2") =>
   path.join(process.cwd(), "node_modules/@fontsource", id, "files", `${id}-latin-${weight}-normal.${ext}`);
 export const fontFile = (id: FontId, weight: 400 | 700) => readFileSync(fontPath(id, weight, "woff2"));
 
-const parsed = new Map<string, opentype.Font>();
+const parsed = new Map<string, Font>();
 function font(id: FontId, weight: 400 | 700) {
   const key = `${id}${weight}`;
   if (!parsed.has(key)) {
     const b = readFileSync(fontPath(id, weight, "woff"));
-    parsed.set(key, opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer));
+    parsed.set(key, parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer));
   }
   return parsed.get(key)!;
 }

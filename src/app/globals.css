@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+ * BizMate looks like good trade stationery: a work order in triplicate.
+ * White sheet: information. Yellow sheet: it's your turn. Pink sheet: on hold.
+ * Ballpoint blue: things you can press.
+ */
+@theme {
+  --font-sans: "Archivo Variable", Arial, sans-serif;
+  --color-desk: #e8ebee;
+  --color-paper: #ffffff;
+  --color-ink: #171a26;
+  --color-pencil: #555b6b;
+  --color-rule: #c3c9d1;
+  --color-hair: #dde1e6;
+  --color-pen: #2340c0;
+  --color-pen-dark: #182e92;
+  --color-pen-wash: #e9edfb;
+  --color-yellow: #ffe98a;
+  --color-yellow-edge: #d9b93a;
+  --color-pink: #f9d3d8;
+  --color-pink-edge: #d58a95;
+  --color-red: #b3202f;
+  --color-green: #17633f;
+  --color-green-wash: #dceee3;
+  --radius-sheet: 3px;
+}
+
+@layer base {
+  * { border-color: var(--color-rule); }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { background: var(--color-desk); color: var(--color-ink); font-family: var(--font-sans); font-size: 1rem; line-height: 1.5; }
+  h1, h2, h3 { font-stretch: 108%; font-weight: 680; line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, summary, [type="checkbox"], label:has(input) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-pen); outline-offset: 2px; }
+  ::selection { background: var(--color-yellow); }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before, ::after { animation: none !important; transition: none !important; } }
+}
+
+@layer components {
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .sheet { background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius-sheet); }
+  .sheet-yellow { background: var(--color-yellow); border-color: var(--color-yellow-edge); }
+  .sheet-pink { background: var(--color-pink); border-color: var(--color-pink-edge); }
+  /* Two carbon copies peeking out from under the top sheet. */
+  .triplicate { box-shadow: 5px 5px 0 -1px var(--color-yellow), 5px 5px 0 0 var(--color-yellow-edge), 10px 10px 0 -1px var(--color-pink), 10px 10px 0 0 var(--color-pink-edge); }
+  .label { font-size: 0.8125rem; font-stretch: 92%; color: var(--color-pencil); }
+  .link { color: var(--color-pen); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .link:hover { text-decoration-thickness: 2px; }
+}
+
+@keyframes working { 50% { opacity: 0.25; } }
+.working { animation: working 1.6s ease-in-out infinite; }

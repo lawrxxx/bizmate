@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { signUp } from "@/app/actions/account";
+import { ActionForm, SubmitButton, TextField } from "@/components/action-form";
+import { DraftKeeper } from "@/components/draft-keeper";
+
+export const metadata: Metadata = { title: "Create an account" };
+export default async function SignUp({ searchParams }: { searchParams: Promise<{ request?: string }> }) {
+  const { request } = await searchParams;
+  await cookies(); // always rendered per visit
+  return (
+    <>
+      <h1 className="text-3xl">Create an account</h1>
+      {request && <><DraftKeeper value={request.slice(0, 1500)} /><p className="mt-3 text-pencil">We&apos;ve kept what you wrote. You can send it once you&apos;re in.</p></>}
+      <ActionForm action={signUp} className="mt-6 grid gap-5">
+        <TextField name="full_name" label="Your name" autoComplete="name" required />
+        <TextField name="email" label="Email" type="email" autoComplete="email" required />
+        <TextField name="password" label="Password" hint="At least 10 characters" type="password" autoComplete="new-password" minLength={10} required />
+        <SubmitButton busy="Creating your account…">Create account</SubmitButton>
+      </ActionForm>
+      <p className="mt-6">Already have one? <Link className="link" href="/login">Sign in</Link></p>
+    </>
+  );
+}

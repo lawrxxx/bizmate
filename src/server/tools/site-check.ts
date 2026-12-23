@@ -2,6 +2,10 @@ import * as cheerio from "cheerio";
 
 export type SiteFiles = Record<string, string>;
 const TEXT_FILE = /^(?:[a-z0-9][a-z0-9-]*)\.(?:html|css|js)$/;
+const MIME: Record<string, string> = {
+  html: "text/html", css: "text/css", js: "text/javascript", svg: "image/svg+xml", woff2: "font/woff2",
+};
+export const siteMime = (name: string) => MIME[name.split(".").pop() ?? ""] ?? "application/octet-stream";
 export const MAX_SITE_BYTES = 600_000;
 
 /** Reads the `=== FILE name ===` format the web developer agent answers in. */
@@ -97,7 +101,11 @@ export function checkSite(files: SiteFiles, assets: string[], facts: KnownFacts)
     });
     $("style").each((_, e) => css(name, $(e).text()));
     $("[style]").each((_, e) => css(name, $(e).attr("style")!));
-    const text = $("body").clone().find("script,style").remove().end().text();
+    // Spaces between elements, or "…out.</p><a>hello@…" would read as one word.
+    const page = $("body").clone();
+    page.find("script,style").remove();
+    page.find("*").before(" ").append(" ");
+    const text = page.text();
     if (/lorem ipsum|\bTODO\b|\[(?:your|insert|business|phone|address|email)[^\]]*\]|example\.com/i.test(text)) issues.push(`${name}: has placeholder text`);
     for (const m of text.match(/[\w.+-]+@[\w-]+\.[\w.-]+\w/g) ?? []) {
       if (!facts.emails.includes(m.toLowerCase())) issues.push(`${name}: ${m} is not an email address the customer gave us`);

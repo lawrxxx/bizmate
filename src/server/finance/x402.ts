@@ -1,4 +1,5 @@
 import "server-only";
+import { Config } from "@stellar/stellar-sdk";
 import { x402Client } from "@x402/core/client";
 import { x402HTTPClient } from "@x402/core/http";
 import type { PaymentRequirements } from "@x402/core/types";
@@ -17,6 +18,8 @@ const post = (url: string, body: unknown, headers: Record<string, string> = {}) 
 
 function client(approved?: Quote) {
   const e = stellarEnv.read();
+  // The payment library has no setting of its own for a local test network.
+  if (e.STELLAR_RPC_URL.startsWith("http://localhost")) Config.setAllowHttp(true);
   const scheme = new ExactStellarScheme(createEd25519Signer(spender().secret(), X402_NETWORK), {
     url: e.STELLAR_RPC_URL, horizonUrl: e.STELLAR_HORIZON_URL,
   });
@@ -28,6 +31,12 @@ function client(approved?: Quote) {
     if (!match) throw new Error("The price or payee changed after approval");
     return match;
   }).register(X402_NETWORK, scheme);
+  if (approved) {
+    c.setSpendControls({
+      maxAmountPerPayment: false, // replaced by the exact cap on the next line
+      allowedAssets: [{ network: X402_NETWORK, asset: usdcContract(), maxAmountPerPayment: approved.amount.toString() }],
+    });
+  }
   return new x402HTTPClient(c);
 }
 
