@@ -154,3 +154,7 @@ To rebuild the contract: `stellar contract build` in `contracts/` (stellar-cli 3
 - Websites are delivered as files. Hosting, online shops and booking systems are out of scope.
 - One business per account.
 - Stellar resets testnet from time to time. After a reset, run `npm run setup:stellar` again. The links above stop working too.
+
+## License
+
+[MIT](LICENSE)
