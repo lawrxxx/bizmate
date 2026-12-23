@@ -81,7 +81,8 @@ export async function gather(jobs: { label: string; run: () => Promise<Found[]> 
   const misses: string[] = [];
   settled.forEach((s, i) => {
     if (s.status === "rejected") {
-      misses.push(`${jobs[i]!.label}: ${s.reason instanceof Error ? s.reason.message : "failed"}`);
+      console.error("lookup failed", jobs[i]!.label, s.reason);
+      misses.push(jobs[i]!.label);
       return;
     }
     for (const f of s.value) {

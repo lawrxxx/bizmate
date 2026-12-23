@@ -8,7 +8,8 @@ import type { Task } from "@/lib/types";
 
 const Plan = z.object({
   web_queries: z.array(z.string().min(3).max(120)).min(1).max(5),
-  background_topics: z.array(z.string().min(3).max(80)).max(3),
+  background_topics: z.array(z.string().min(3).max(80)).max(3)
+    .describe("Titles of encyclopedia articles about this trade or its customers, like \"Coffeehouse\" or \"Web design\". Not questions or search phrases."),
   osm_tag: z.string().max(60).describe('OpenStreetMap tag for this type of business, like "shop=bakery" or "amenity=cafe". Empty if none fits.'),
   place: z.string().max(120).describe("Town or city to look in, empty if unknown"),
 });
@@ -40,6 +41,12 @@ export function verifyResearch(r: z.infer<typeof Research>, evidence: Evidence[]
   return issues;
 }
 
+/** The sources the report really leans on. Lookups also bring back pages that turn out to be beside the point. */
+export function citedSources<T extends { id: string }>(r: Pick<z.infer<typeof Research>, "customers" | "market" | "competitors">, evidence: T[]): T[] {
+  const cited = new Set([...r.customers, ...r.market, ...r.competitors].flatMap((p) => p.sources));
+  return evidence.filter((e) => cited.has(e.id));
+}
+
 export async function runResearch(ctx: JobContext, task: Task): Promise<ResearchOutput> {
   const base = { jobId: ctx.job.id, taskId: task.id, agent: task.agent };
   const system = "You are the research analyst. You look things up, and you separate what a source says from what you think.";
@@ -66,9 +73,10 @@ export async function runResearch(ctx: JobContext, task: Task): Promise<Research
     ...base, step: "Write the report", system, schema: Research, maxTokens: 6000,
     verify: (r) => verifyResearch(r, evidence),
     prompt: `${who}\n\nTask: ${task.brief || task.title}\n\n<evidence>\n${evidence.map((e) => `[${e.id}] ${e.title} (${e.url})\n${e.text}`).join("\n\n") || "No outside sources were available."}\n</evidence>\n${previous ? `\n<material>Your earlier report: ${JSON.stringify(previous).slice(0, 8000)}</material>\n` : ""}
-Write the research report. Put the ids of the sources behind each point in "sources". A point that is your own reasoning has an empty "sources" list and starts with "Likely" or "We think". Only list competitors that are named in the evidence. If there is no evidence, "competitors" must be empty. Put anything important you could not find out in "not_found".`,
+Write the research report. Put the ids of the sources behind each point in "sources". A point that is your own reasoning has an empty "sources" list and starts with "Likely" or "We think". Only list competitors that are named in the evidence. If there is no evidence, "competitors" must be empty. Some evidence may have nothing to do with this business. Leave it out completely, and never mention it or say that it was off topic. If nothing useful is left, say plainly in the summary that the report rests on what the customer told us. Put anything important you could not find out in "not_found".`,
   });
 
+  const used = citedSources(report, evidence);
   const cite = (ids: string[]) => (ids.length ? ` [${ids.join(", ")}]` : "");
   const blocks: Block[] = [
     { h: "In short" }, { p: report.summary },
@@ -76,10 +84,10 @@ Write the research report. Put the ids of the sources behind each point in "sour
     ...(report.competitors.length ? [{ h: "Who else is out there" }, ...report.competitors.map((c) => ({ label: c.name, value: c.note + cite(c.sources) }))] : []),
     ...(report.market.length ? [{ h: "Your market" }, { list: report.market.map((c) => c.text + cite(c.sources)) }] : []),
     { h: "What we would do with this" }, { list: report.opportunities },
-    ...(report.not_found.length || misses.length ? [{ h: "What we could not find out" }, { list: [...report.not_found, ...misses.map((m) => `Lookup that did not work. ${m}`)] }] : []),
+    ...(report.not_found.length || misses.length ? [{ h: "What we could not find out" }, { list: [...report.not_found, ...misses.map((m) => `We tried to look this up but could not open it. ${m}`)] }] : []),
     { h: "Sources" },
-    ...(evidence.length ? evidence.map((e) => ({ prefix: `${e.id}.`, link: `${e.title} (${e.via})`, url: e.url }))
-      : [{ p: "No outside sources could be read. Everything above comes from what you told us and our own reasoning." }]),
+    ...(used.length ? used.map((e) => ({ prefix: `${e.id}.`, link: `${e.title} (${e.via})`, url: e.url }))
+      : [{ p: "We did not find outside sources that helped. Everything above comes from what you told us and our own reasoning." }]),
   ];
   await saveDeliverable(ctx, task, {
     kind: "document", title: "Market research report", fileName: `${slug(ctx.business.name)}-research.docx`,
@@ -87,5 +95,5 @@ Write the research report. Put the ids of the sources behind each point in "sour
     body: await toDocx("Market research", `Prepared for ${ctx.business.name}`, blocks),
   });
   await say(task, "Finished the research report.");
-  return { ...report, evidence: evidence.map(({ id, title, url, via }) => ({ id, title, url, via })) };
+  return { ...report, evidence: used.map(({ id, title, url, via }) => ({ id, title, url, via })) };
 }

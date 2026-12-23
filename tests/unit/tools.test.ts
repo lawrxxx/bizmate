@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { extractJson } from "@/server/agents/llm";
-import { verifyResearch } from "@/server/agents/research";
+import { citedSources, verifyResearch } from "@/server/agents/research";
 import { checkPage } from "@/server/finance/page-check";
 import { previewToken, readPreviewToken } from "@/server/preview";
 import { decryptSecret, encryptSecret } from "@/server/stellar/crypto";
@@ -75,6 +75,11 @@ describe("research honesty", () => {
   it("rejects an invented rival or source", () => {
     expect(verifyResearch(r("Fake Bakery", ["S1"]), ev)[0]).toMatch(/not named/);
     expect(verifyResearch(r("Orchard Bread", ["S9"]), ev).join()).toMatch(/does not exist/);
+  });
+  it("lists only the sources the report used", () => {
+    const more = [...ev, { ...ev[0]!, id: "S2", title: "Off topic" }];
+    expect(citedSources(r("Orchard Bread", ["S1"]), more).map((e) => e.id)).toEqual(["S1"]);
+    expect(citedSources({ customers: [], market: [], competitors: [] }, more)).toEqual([]);
   });
 });
 
