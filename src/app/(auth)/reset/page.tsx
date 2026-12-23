@@ -4,9 +4,11 @@ import { redirect } from "next/navigation";
 import { resetPassword } from "@/app/actions/account";
 import { ActionForm, SubmitButton, TextField } from "@/components/action-form";
 import { requireUser } from "@/server/auth";
+import { emailOn } from "@/server/env";
 
 export const metadata: Metadata = { title: "Choose a new password" };
 export default async function Reset({ searchParams }: { searchParams: Promise<{ ticket?: string }> }) {
+  if (!emailOn()) redirect("/login");
   await requireUser();
   const { ticket } = await searchParams;
   if (!ticket) redirect("/app/settings");

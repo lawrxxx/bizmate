@@ -160,12 +160,17 @@ export async function moveBalance(businessId: string, userId: string, approvalId
 }
 
 export async function ledgerFor(filter: { businessId?: string; jobId?: string }) {
-  let q = serviceDb().from("ledger_entries").select("account,amount");
-  if (filter.businessId) q = q.eq("business_id", filter.businessId);
-  if (filter.jobId) q = q.eq("job_id", filter.jobId);
-  const rows = (await must(q)) as { account: string; amount: number }[];
   const totals: Record<string, bigint> = {};
-  for (const r of rows) totals[r.account] = (totals[r.account] ?? 0n) + BigInt(r.amount);
+  // Supabase returns at most 1,000 rows at a time, so read page by page.
+  for (let after = 0; ;) {
+    let q = serviceDb().from("ledger_entries").select("id,account,amount").gt("id", after).order("id").limit(1000);
+    if (filter.businessId) q = q.eq("business_id", filter.businessId);
+    if (filter.jobId) q = q.eq("job_id", filter.jobId);
+    const rows = (await must(q)) as { id: number; account: string; amount: number }[];
+    for (const r of rows) totals[r.account] = (totals[r.account] ?? 0n) + BigInt(r.amount);
+    if (!rows.length) break;
+    after = rows.at(-1)!.id;
+  }
   return totals;
 }
 export { maybe };

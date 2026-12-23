@@ -9,12 +9,12 @@ import { SignatureLine, type Signing } from "./signature";
 import { Unsupported, usable } from "./unsupported";
 
 /** Makes someone's first passkey: for a new account, or for one that has used email until now. */
-export function FirstPasskey({ origin, mode }: { origin: string; mode: "signup" | "link" }) {
+export function FirstPasskey({ origin, mode, email }: { origin: string; mode: "signup" | "link"; email?: boolean }) {
   const support = useSupport(origin), router = useRouter(), linking = mode === "link";
   const [line, setLine] = useState<Signing>({ state: "ready", text: linking ? "Sign with your new passkey" : "Your passkey signs here" });
   const [again, setAgain] = useState<Extract<Outcome, { again: unknown }>["again"] | null>(null);
   const [value, setValue] = useState("");
-  if (!usable(support)) return <Unsupported support={support} origin={origin} path={linking ? "/app/settings" : "/signup"} />;
+  if (!usable(support)) return <Unsupported support={support} origin={origin} path={linking ? "/app/settings" : "/signup"} email={email} />;
 
   function settle(r: Outcome) {
     setAgain("again" in r ? r.again : null);

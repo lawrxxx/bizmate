@@ -34,18 +34,19 @@ Agents never see a key. Outside services are paid over [x402](https://www.x402.o
 
 ### Signing in and approving
 
-Customers sign up with a name and a passkey. There is no password, seed phrase or wallet to install.
+Customers sign up with a name and a passkey. There is no email, password, seed phrase or wallet to install. As it ships, a passkey is the only way in, so nothing here needs an email sender.
 
 - **The passkey** is checked on the server (`src/server/passkeys`): our own web address, a face, finger or PIN check, and a challenge that works once, for five minutes, in the browser that asked for it. Only public keys are stored.
 - **The account** is an OpenZeppelin smart account on Stellar, handled with Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit). Its only signers are the customer's passkeys. The server works out its address itself, never takes one from the browser, and only marks it ready after reading back from the network that the passkey controls it.
 - **The session** is a normal Supabase session, so row level security works as before. Ours adds limits: 14 days at most, 3 days idle, and sign-out from other devices. A token fetched straight from Supabase can't read anything for someone who has a passkey.
 - **Money needs its own signature.** Being signed in only lets you look. Paying, accepting and reporting a problem each ask for the passkey again, and the signature covers that exact call, job and amount. The network refuses it for anything else. The escrow contract, spending rules and staff roles still apply on top.
 - **Fees** are paid by a sponsor account that holds only XLM. It can't move customer money.
-- **Recovery** (`contracts/recovery`): a code sent to the recovery email lets someone make a new passkey, which the contract refuses for two days. Signing in with an existing passkey stops it, and so does a button shown on every page. The app's recovery key can announce a new passkey but can't shorten the wait.
+- **Losing a passkey.** People are asked to add a second one on another device. Someone who loses every passkey can't be let back in unless email is on.
+- **Recovery by email** (`contracts/recovery`, off by default): a code sent to the recovery email lets someone make a new passkey, which the contract refuses for two days. Signing in with an existing passkey stops it, and so does a button shown on every page. The app's recovery key can announce a new passkey but can't shorten the wait.
 
-People who signed up with email and password keep that, their jobs and their balance. Without a passkey, money needs the password again. In settings they can add a passkey, move their balance over, and turn the password off.
+`EMAIL_SIGN_IN=on` adds email and password sign-in, and recovery by email. It needs a real email sender. People who signed up with email and password keep that, their jobs and their balance. Without a passkey, money needs the password again. In settings they can add a passkey, move their balance over, and turn the password off.
 
-If the four passkey variables are missing, the app shows email and password only.
+If the four passkey variables are missing and email is off, sign-in pages say accounts aren't open yet.
 
 ### Escrow contract (`contracts/escrow`)
 
@@ -67,14 +68,17 @@ Money can leave a job only to the treasury (after `accept` or `resolve`), back t
 You need Node 22+, a Supabase project (free plan) and an AI model key. Google AI Studio and Groq have free tiers.
 
 1. `npm install && cp .env.example .env.local`
-2. **Supabase.** Create a project and copy its URL and keys into `.env.local`. Apply the migrations with `npx supabase link` and `npx supabase db push`, or paste the files into the SQL editor one at a time, in order. Under Authentication > URL Configuration set the site URL to your `APP_URL` and add `<APP_URL>/auth/confirm` as a redirect URL. Under Authentication > Email Templates, change the Magic Link template so it shows the code, for example `Your BizMate code is {{ .Token }}`. Codes must be 6 digits long (Authentication > Providers > Email). Recovery depends on both. For offline work, `npx supabase start` gives you a local copy.
+2. **Supabase.** Create a project and copy its URL and keys into `.env.local`. Apply the migrations with `npx supabase link` and `npx supabase db push`, or paste the files into the SQL editor one at a time, in order. Under Authentication, turn off new user sign-ups. The app creates accounts itself, so this only closes a side door.
+
+   Only if you want `EMAIL_SIGN_IN=on`: leave sign-ups on, and under Authentication > URL Configuration set the site URL to your `APP_URL` and add `<APP_URL>/auth/confirm` as a redirect URL. Under Authentication > Email Templates, change the Magic Link template so it shows the code, for example `Your BizMate code is {{ .Token }}`. Codes must be 6 digits long (Authentication > Providers > Email). Recovery depends on both. For offline work, `npx supabase start` gives you a local copy.
 3. **App and model.** Set `APP_URL`, `CRON_SECRET` (`openssl rand -hex 32`), `LLM_PROVIDER` and `LLM_API_KEY`.
 4. **Stellar.** `npm run setup:stellar` opens testnet accounts, deploys the contracts and prints the lines to add. If you already have a deployment, `npm run setup:stellar -- passkeys` adds only what passkeys need. Keep the admin and treasury keys it prints offline.
 5. **Test money.** Go to [faucet.circle.com](https://faucet.circle.com), choose Stellar Testnet and send USDC to the float address the script printed. That powers the "Add test money" button. Without a float, customers can use the faucet themselves.
 6. `npm run dev`
 7. **Staff.** Sign up in the app, then run this in the SQL editor. Roles are `support`, `finance` and `admin`.
    ```sql
-   insert into staff (user_id, role) select id, 'admin' from auth.users where email = 'you@example.com';
+   select id, full_name, created_at from profiles order by created_at;
+   insert into staff (user_id, role) values ('the id from your row', 'admin');
    ```
 8. **Outside services.** In the staff area, open Money and add the page check service. The form is filled in for you. Until then agents can't buy anything, and jobs work without it.
 
@@ -83,7 +87,7 @@ You need Node 22+, a Supabase project (free plan) and an AI model key. Google AI
 1. Import the repository. The framework is detected and no build settings are needed.
 2. Add everything from `.env.local` as environment variables, with `APP_URL` set to the production address (`https://…`).
    Passkeys belong to that address. If it changes later, everyone's passkeys stop working, so settle on your own domain before real customers sign up.
-3. Apply new migrations before deploying code that needs them. Update the site URL and redirect URL in Supabase. Keep email confirmation on, and connect your own SMTP server, because Supabase's built-in sender is limited to a few emails an hour.
+3. Apply new migrations before deploying code that needs them. With email on, also update the site URL and redirect URL in Supabase, keep email confirmation on, and connect your own SMTP server, because Supabase's built-in sender is limited to a few emails an hour.
 4. Turn Fluid compute on (the default) so functions can run for up to 300 seconds.
 5. Deployment Protection must not cover the production address, because the worker calls the app at `APP_URL`.
 6. If you added a page check service locally, add it again with the production address.
@@ -109,7 +113,7 @@ npm run setup:stellar
 npx tsx tests/support/local-usdc.ts pay <float address> 100000
 ```
 
-Set `RECOVERY_DELAY_SECONDS=20` for the setup script so recovery tests don't wait two days. Codes are read from [Mailpit](https://mailpit.axllent.org) on port 8025, so point your local Supabase's email at it on port 1025.
+Set `RECOVERY_DELAY_SECONDS=20` for the setup script so recovery tests don't wait two days. Set `EMAIL_SIGN_IN=on` for the main run. Then start the app without it and run the browser tests with `PASSKEY_ONLY=1` to check the way it ships. Codes are read from [Mailpit](https://mailpit.axllent.org) on port 8025, so point your local Supabase's email at it on port 1025.
 
 The browser tests use a scripted stand-in for the AI model (`tests/support/llm-fixture.ts`) so they give the same result every time. Set `LLM_PROVIDER=openai-compatible`, `LLM_BASE_URL=http://localhost:4010/v1`, `LLM_MODEL=test-fixture` and any `LLM_API_KEY`. The app itself never uses it.
 
@@ -123,8 +127,8 @@ The full customer journey was run against public Stellar testnet with Circle's t
 
 - The Smart Account Kit is unaudited, and so are both contracts in this repository. Get them audited before using real money.
 - People who sign in by email still have a balance held by BizMate, with keys encrypted in the database. That is fine for test money only.
-- Someone who controls a customer's recovery email, and isn't noticed for two days, can get into the account. There is no message to the customer when a recovery starts, only the notice in the app, because the app has no email sender of its own.
-- Someone who loses every passkey and never set a recovery email can't be let back in.
+- With email on, someone who controls a customer's recovery email, and isn't noticed for two days, can get into the account. There is no message to the customer when a recovery starts, only the notice in the app, because the app has no email sender of its own.
+- Someone who loses every passkey can't be let back in, unless email is on and they set a recovery email.
 - The sponsor account sends one transaction at a time, about one every five seconds. Busy sites need several.
 - The operator, arbiter and spender keys sit in the app's environment. The contract limits what they can do, but the arbiter key can decide disputes, so move it to a separate signer before using real money.
 - If a deadline passes, the contract lets the customer take their money back (`reclaim`), but there is no button for it yet. Staff can refund from the job page.

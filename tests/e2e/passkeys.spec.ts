@@ -11,6 +11,9 @@ const shot = async (p: Page, name: string) => { if (shots) await p.screenshot({ 
 const run = Date.now().toString(36);
 const home = (page: Page) => expect(page.getByRole("heading", { name: "What's first on your list?" })).toBeVisible();
 
+// These cover email and recovery too, so they need EMAIL_SIGN_IN=on.
+test.skip(Boolean(process.env.PASSKEY_ONLY), "needs an app started with email on");
+
 async function join(page: Page, name: string) {
   const d = await device(page);
   await page.goto("/signup");

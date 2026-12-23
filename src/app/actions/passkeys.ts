@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireSession, requireUser } from "@/server/auth";
 import { maybe, must, serviceDb, userDb } from "@/server/db";
 import { UserError, limit } from "@/server/jobs";
-import { passkeysReady } from "@/server/env";
+import { emailOn, passkeysReady } from "@/server/env";
 import { type Ask, begin, confirmEmail, finish } from "@/server/passkeys/approvals";
 import { issue, take } from "@/server/passkeys/challenges";
 import * as flows from "@/server/passkeys/flows";
@@ -20,7 +20,7 @@ export type Reply<T> = T | { error: string };
 /** Like attempt(), for steps that hand something back to the browser. */
 async function step<T extends object>(fn: () => Promise<T>): Promise<Reply<T>> {
   try {
-    if (!passkeysReady()) throw new UserError("Passkeys aren't available right now. Use your email and password instead.");
+    if (!passkeysReady()) throw new UserError("Passkeys aren't available right now. Please try again later.");
     return await fn();
   } catch (e) {
     unstable_rethrow(e);
@@ -29,6 +29,10 @@ async function step<T extends object>(fn: () => Promise<T>): Promise<Reply<T>> {
     console.error("passkey step failed", e);
     return { error: "Something went wrong on our side. Please try again in a moment." };
   }
+}
+
+function needEmail() {
+  if (!emailOn()) throw new UserError("Recovery by email is turned off.");
 }
 
 const name = z.string().trim().min(1, "Enter your name.").max(120);
@@ -70,13 +74,17 @@ export async function signInWithPasskey(id: string, response: unknown) {
 
 export async function startRecovery(address: string) {
   return step(async () => {
+    needEmail();
     const { id, send } = await flows.startRecovery(email.parse(address), await clientIp());
     after(() => send().catch((e) => console.error("recovery email failed", e)));
     return { id };
   });
 }
 export async function recoverWithCode(id: string, digits: string) {
-  return step(() => flows.recoverWithCode(uuid.parse(id), code.parse(digits)));
+  return step(async () => {
+    needEmail();
+    return flows.recoverWithCode(uuid.parse(id), code.parse(digits));
+  });
 }
 
 // Approving one action ----------------------------------------------------------------
@@ -94,7 +102,11 @@ const proof = z.union([z.object({ passkey: assertionInput }), z.object({ passwor
 
 export async function beginApproval(what: Ask) {
   // Paying with a password doesn't need passkeys to be set up, so this isn't behind step()'s check.
-  return plain(() => begin(ask.parse(what)));
+  return plain(async () => {
+    const a = ask.parse(what);
+    if (a.kind === "recovery_email" || a.kind === "password_off") needEmail();
+    return begin(a);
+  });
 }
 export async function finishApproval(id: string, answer: unknown) {
   return plain(async () => {
@@ -150,6 +162,7 @@ export async function renamePasskey(_: ActionState, f: FormData): Promise<Action
 }
 export async function confirmRecoveryEmail(id: string, digits: string) {
   return plain(async () => {
+    needEmail();
     const r = await confirmEmail(uuid.parse(id), code.parse(digits));
     revalidatePath("/app", "layout");
     return r;

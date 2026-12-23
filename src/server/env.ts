@@ -48,7 +48,7 @@ export const stellarEnv = group("Stellar testnet", {
   WALLET_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters (openssl rand -hex 32)"),
 });
 
-/** Passkey accounts. Without these, sign-in falls back to email and password. */
+/** Passkey accounts. Without these, only email sign-in can work, if it is switched on. */
 export const passkeyEnv = group("Passkey sign-in", {
   // Opens customers' accounts and pays the network fees. Holds no customer money.
   SPONSOR_SECRET_KEY: secretKey,
@@ -59,6 +59,12 @@ export const passkeyEnv = group("Passkey sign-in", {
   WEBAUTHN_VERIFIER_ID: withDefault(contractId, "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"),
 });
 export const passkeysReady = () => appEnv.ready() && supabaseEnv.ready() && stellarEnv.ready() && passkeyEnv.ready();
+
+/**
+ * Email sign-up, sign-in and recovery. Off unless asked for: it needs a real
+ * email sender, and without one people would wait for messages that never come.
+ */
+export const emailOn = () => process.env.EMAIL_SIGN_IN === "on";
 
 /** The one web address passkeys belong to. */
 export const appOrigin = () => new URL(appEnv.read().APP_URL).origin;

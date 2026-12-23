@@ -24,12 +24,19 @@ async function signUp(page: Page, name: string, email: string, start = "/signup"
 }
 /** Customers sign up with a passkey, through a virtual device that really signs. */
 async function joinWithPasskey(page: Page, name: string, start = "/signup") {
-  await device(page);
+  const d = await device(page);
   await page.goto(start);
   await page.getByLabel("Your name").first().fill(name);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
+  return d;
 }
+/** With PASSKEY_ONLY=1 the app runs without email, so staff use a passkey too. */
+const only = Boolean(process.env.PASSKEY_ONLY);
+let staffKeys: Awaited<ReturnType<typeof passkeysOn>> = [];
+const passkeysOn = async (d: Awaited<ReturnType<typeof device>>) => (await d.cdp.send("WebAuthn.getCredentials", { authenticatorId: d.id })).credentials;
+let staffDevice: Awaited<ReturnType<typeof device>> | undefined;
+const staffProof = (p: Page) => (only ? undefined : p.getByLabel("Your password").fill("a-long-password"));
 async function sign(page: Page, open: string, confirm: string) {
   await page.getByRole("button", { name: open, exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: confirm }).click();
@@ -47,13 +54,15 @@ test.describe.configure({ mode: "serial" });
 
 test("staff approve an outside page-check service", async ({ page }) => {
   const email = `staff-${run}@test.local`;
-  await signUp(page, "Sam Staff", email);
+  if (only) staffDevice = await joinWithPasskey(page, `Sam ${run}`);
+  else await signUp(page, "Sam Staff", email);
   await describeBusiness(page, "BizMate HQ");
   await expect(page.getByRole("heading", { name: "What's first on your list?" })).toBeVisible();
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/app$/); // not staff yet
-  const { data } = await db.auth.admin.listUsers({ perPage: 1000 });
-  await db.from("staff").insert({ user_id: data.users.find((u) => u.email === email)!.id, role: "admin" });
+  const { data: users } = await db.auth.admin.listUsers({ perPage: 1000 });
+  const { data: named } = await db.from("profiles").select("id").eq("full_name", `Sam ${run}`).maybeSingle();
+  await db.from("staff").insert({ user_id: named?.id ?? users.users.find((u) => u.email === email)!.id, role: "admin" });
   await page.goto("/admin/money");
   const listed = page.locator("td").getByText("/api/x402/page-check");
   // Saving again updates the entry, so its payee is always this run's seller.
@@ -61,6 +70,7 @@ test("staff approve an outside page-check service", async ({ page }) => {
   if ((await add.getAttribute("open")) === null) await add.locator("summary").click();
   await page.getByRole("button", { name: "Add service" }).click();
   await expect(listed).toBeVisible();
+  if (staffDevice) staffKeys = await passkeysOn(staffDevice);
   await page.context().storageState({ path: "test-results/staff.json" });
 });
 
@@ -138,7 +148,8 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
 
   // Nobody else can see any of it.
   const other = await (await browser.newContext()).newPage();
-  await signUp(other, "Nosy", `nosy-${run}@test.local`);
+  if (only) await joinWithPasskey(other, "Nosy");
+  else await signUp(other, "Nosy", `nosy-${run}@test.local`);
   await describeBusiness(other, "Nosy Ltd");
   await expect(other.getByRole("heading", { name: "What's first on your list?" })).toBeVisible();
   await shot(other, "09-empty");
@@ -184,15 +195,20 @@ test("a problem is reported and staff split the money", async ({ page, browser }
   await shot(page, "17-disputed");
 
   const staff = await (await browser.newContext({ storageState: "test-results/staff.json" })).newPage();
+  if (staffDevice) {
+    // The first page is gone, so its device is too. Carry the passkey over.
+    const mine = await device(staff);
+    for (const credential of staffKeys) await mine.cdp.send("WebAuthn.addCredential", { authenticatorId: mine.id, credential });
+  }
   await staff.goto(`/admin/jobs/${page.url().split("/").pop()}`);
   await staff.getByRole("button", { name: "Decide", exact: true }).click();
   await staff.getByLabel(/Give back to the customer/).fill("99");
   await staff.getByLabel("Reason").fill("The report is thinner than we promised, so you get half back.");
-  await staff.getByLabel("Your password").fill("a-long-password"); // staff signed up by email
+  await staffProof(staff);
   await staff.getByRole("button", { name: "Decide and pay out" }).click();
   await expect(staff.getByText("The refund can't be more than what is held.")).toBeVisible();
   await staff.getByLabel(/Give back to the customer/).fill("1.5");
-  await staff.getByLabel("Your password").fill("a-long-password");
+  await staffProof(staff);
   await staff.getByRole("button", { name: "Decide and pay out" }).click();
   await expect(staff.getByText("Complete", { exact: true })).toBeVisible();
   await expect(page.getByText("You get back $1.50.")).toBeVisible();

@@ -179,7 +179,7 @@ describe("the ledger", () => {
   });
   it("matches what the escrow contract actually holds", async () => {
     const id = stellarEnv.read().ESCROW_CONTRACT_ID;
-    const totals = await ledgerFor({});
-    expect(await usdcBalance(id)).toBe(totals.escrow);
+    // Other test files are moving money too, so give payments in flight a moment to be booked.
+    await expect.poll(async () => (await usdcBalance(id)) - ((await ledgerFor({})).escrow ?? 0n), { timeout: 45_000, interval: 300 }).toBe(0n);
   });
 });

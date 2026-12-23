@@ -9,10 +9,10 @@ import { Unsupported, usable } from "./unsupported";
 
 const READY: Signing = { state: "ready", text: "Sign with your face, fingerprint or screen lock" };
 
-export function PasskeySignIn({ origin }: { origin: string }) {
+export function PasskeySignIn({ origin, email }: { origin: string; email: boolean }) {
   const support = useSupport(origin), router = useRouter();
   const [line, setLine] = useState(READY);
-  if (!usable(support)) return <Unsupported support={support} origin={origin} path="/login" />;
+  if (!usable(support)) return <Unsupported support={support} origin={origin} path="/login" email={email} />;
 
   async function go() {
     setLine({ state: "busy", text: "Waiting for your device…" });

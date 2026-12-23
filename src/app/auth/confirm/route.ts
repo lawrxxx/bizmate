@@ -1,12 +1,14 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { userDb } from "@/server/db";
+import { emailOn } from "@/server/env";
 import { issue } from "@/server/passkeys/challenges";
 import { activeKeys } from "@/server/passkeys/keys";
 import { recordSession, sessionIdOf } from "@/server/passkeys/sessions";
 
 /** Where links in sign-up and password emails land. */
 export async function GET(req: Request) {
+  if (!emailOn()) redirect("/login");
   const q = new URL(req.url).searchParams;
   const reset = q.get("next") === "/reset";
   const db = await userDb();

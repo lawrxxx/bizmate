@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate, formatTime } from "@/lib/utils";
 import { requireBusiness, requireSession } from "@/server/auth";
 import { maybe, must, serviceDb, userDb } from "@/server/db";
-import { appOrigin, passkeysReady } from "@/server/env";
+import { appOrigin, emailOn, passkeysReady } from "@/server/env";
 import { isInternalEmail } from "@/server/passkeys/flows";
 import { activeKeys } from "@/server/passkeys/keys";
 import { liveSessions } from "@/server/passkeys/sessions";
@@ -51,12 +51,12 @@ export default async function Settings() {
           <div className="max-w-md"><FirstPasskey origin={appOrigin()} mode="link" /></div>
         </Part>
       ))}
-      {keys.length > 0 && (
+      {emailOn() && keys.length > 0 && (
         <Part id="recovery" title="If you lose your passkeys" text="We email you a code, you make a new passkey, and it starts working two days later. The wait gives you time to stop anyone else who tries.">
           <RecoveryEmail current={recovery?.email ?? (byEmail ? user.email! : null)} />
         </Part>
       )}
-      {byEmail && (
+      {emailOn() && byEmail && (
         <Part title="Password" text="Use something you don't use anywhere else.">
           <ActionForm action={changePassword} className="grid max-w-sm gap-5">
             <TextField name="current" label="Current password" type="password" autoComplete="current-password" required />

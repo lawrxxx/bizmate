@@ -4,14 +4,15 @@ import { cookies } from "next/headers";
 import { signUp } from "@/app/actions/account";
 import { ActionForm, SubmitButton, TextField } from "@/components/action-form";
 import { DraftKeeper } from "@/components/draft-keeper";
+import { NotOpenYet } from "@/components/not-open-yet";
 import { FirstPasskey } from "@/components/passkey/sign-up";
-import { appOrigin, passkeysReady } from "@/server/env";
+import { appOrigin, emailOn, passkeysReady } from "@/server/env";
 
 export const metadata: Metadata = { title: "Create an account" };
 export default async function SignUp({ searchParams }: { searchParams: Promise<{ request?: string }> }) {
   const { request } = await searchParams;
   await cookies(); // always rendered per visit
-  const passkeys = passkeysReady();
+  const passkeys = passkeysReady(), email = emailOn();
   const byEmail = (
     <ActionForm action={signUp} className="mt-5 grid gap-5">
       <TextField name="full_name" label="Your name" autoComplete="name" required />
@@ -27,10 +28,10 @@ export default async function SignUp({ searchParams }: { searchParams: Promise<{
       {passkeys ? (
         <>
           <p className="mt-3">There&apos;s no password to think up. You sign in the way you unlock this device, and approve payments the same way.</p>
-          <div className="mt-7"><FirstPasskey origin={appOrigin()} mode="signup" /></div>
-          <details className="mt-7 border-t border-rule pt-5"><summary className="link w-fit">Use email and password instead</summary>{byEmail}</details>
+          <div className="mt-7"><FirstPasskey origin={appOrigin()} mode="signup" email={email} /></div>
+          {email && <details className="mt-7 border-t border-rule pt-5"><summary className="link w-fit">Use email and password instead</summary>{byEmail}</details>}
         </>
-      ) : byEmail}
+      ) : email ? byEmail : <NotOpenYet />}
       <p className="mt-7 border-t border-rule pt-5">Already have an account? <Link className="link" href="/login">Sign in</Link></p>
     </>
   );

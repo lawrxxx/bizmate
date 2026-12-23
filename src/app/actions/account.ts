@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireBusiness, requireSession, requireUser } from "@/server/auth";
 import { maybe, must, serviceDb, userDb } from "@/server/db";
-import { appEnv } from "@/server/env";
+import { appEnv, emailOn } from "@/server/env";
 import { UserError, limit } from "@/server/jobs";
 import { take } from "@/server/passkeys/challenges";
 import { checkPassword, recordSession } from "@/server/passkeys/sessions";
@@ -15,8 +15,14 @@ const password = z.string().min(10, "Use at least 10 characters.").max(72, "Use 
 const name = z.string().trim().min(1, "Enter your name.").max(120);
 const form = (f: FormData) => Object.fromEntries(f) as Record<string, string>;
 
+/** The forms are hidden when email is off. This is what actually stops it. */
+function needEmail() {
+  if (!emailOn()) throw new UserError("Email sign-in is turned off. Use your passkey.");
+}
+
 export async function signUp(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
+    needEmail();
     const v = z.object({ full_name: name, email, password }).parse(form(f));
     await limit(`signup:${await ip()}`, 10, 3600);
     const db = await userDb();
@@ -36,6 +42,7 @@ export async function signUp(_: ActionState, f: FormData): Promise<ActionState> 
 
 export async function signIn(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
+    needEmail();
     const v = z.object({ email, password: z.string().min(1, "Enter your password.") }).parse(form(f));
     await limit(`signin:${await ip()}`, 30, 900);
     const { data, error } = await (await userDb()).auth.signInWithPassword(v);
@@ -54,6 +61,7 @@ export async function signOut() {
 
 export async function sendReset(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
+    needEmail();
     const v = z.object({ email }).parse(form(f));
     await limit(`reset:${await ip()}`, 5, 3600);
     await (await userDb()).auth.resetPasswordForEmail(v.email, { redirectTo: `${appEnv.read().APP_URL}/auth/confirm?next=/reset` });
@@ -70,6 +78,7 @@ async function storePassword(password: string) {
 /** After a reset link. The ticket shows this browser really came through one. */
 export async function resetPassword(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
+    needEmail();
     const { sessionId } = await requireSession();
     const v = z.object({ password, ticket: uuid }).parse(form(f));
     await take(v.ticket, "reset", sessionId);
@@ -80,6 +89,7 @@ export async function resetPassword(_: ActionState, f: FormData): Promise<Action
 
 export async function changePassword(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
+    needEmail();
     const { user, sessionId } = await requireSession();
     const v = z.object({ current: z.string().min(1, "Enter your current password.").max(72), password }).parse(form(f));
     await limit(`password:${user.id}`, 10, 900);

@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { sendReset } from "@/app/actions/account";
 import { ActionForm, SubmitButton, TextField } from "@/components/action-form";
+import { emailOn } from "@/server/env";
 
 export const metadata: Metadata = { title: "Reset your password" };
-export default function Forgot() {
+export default async function Forgot() {
+  await cookies(); // always rendered per visit
+  if (!emailOn()) redirect("/login");
   return (
     <>
       <h1 className="text-3xl">Reset your password</h1>
