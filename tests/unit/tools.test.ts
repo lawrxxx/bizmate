@@ -62,6 +62,10 @@ describe("website checks", () => {
   it("reads the file format, with or without code fences", () => {
     expect(parseFiles("Sure!\n=== FILE index.html ===\n```html\n<p>1</p>\n```\n=== FILE styles.css ===\na{}\n")).toEqual({ "index.html": "<p>1</p>\n", "styles.css": "a{}\n" });
   });
+  it("drops its own copies of files we supply", () => {
+    const answer = "=== FILE index.html ===\n<p>1</p>\n=== FILE ./logo.svg ===\n<svg/>\n=== FILE odd.svg ===\n<svg/>\n";
+    expect(Object.keys(parseFiles(answer, ["logo.svg"]))).toEqual(["index.html", "odd.svg"]);
+  });
   it("page check finds real problems", () => {
     const r = checkPage(page('<h2>A</h2><h4>B</h4><a href="x">click here</a>'), "");
     expect(r.issues.map((i) => i.title)).toEqual(expect.arrayContaining(["Heading level skipped", "Unclear link", "No navigation", "No phone layout"]));

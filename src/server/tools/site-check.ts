@@ -9,12 +9,14 @@ export const siteMime = (name: string) => MIME[name.split(".").pop() ?? ""] ?? "
 export const MAX_SITE_BYTES = 600_000;
 
 /** Reads the `=== FILE name ===` format the web developer agent answers in. */
-export function parseFiles(answer: string): SiteFiles {
+/** Files we supply ourselves, like the logo, are left out if the answer repeats them. */
+export function parseFiles(answer: string, supplied: string[] = []): SiteFiles {
   const files: SiteFiles = {};
   const parts = answer.split(/^={3,}\s*FILE:?\s+([^\s=]+)\s*={3,}\s*$/m);
   for (let i = 1; i < parts.length; i += 2) {
     const body = parts[i + 1]!.replace(/^\s*```[a-z]*\n/, "").replace(/\n```\s*$/, "").replace(/^={3,}\s*END.*$/m, "").trim();
-    files[parts[i]!.replace(/^\.?\//, "")] = body + "\n";
+    const name = parts[i]!.replace(/^\.?\//, "");
+    if (!supplied.includes(name)) files[name] = body + "\n";
   }
   return files;
 }

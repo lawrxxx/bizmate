@@ -48,7 +48,7 @@ export async function runWeb(ctx: JobContext, task: Task): Promise<WebOutput> {
 Words to use, exactly as written: ${JSON.stringify(copy)}
 Colours: ${JSON.stringify(c)}. Text on the main colour is ${readableOn(c.primary)}.
 Heading font: "${FONTS[design.heading_font].name}", ${FONTS[design.heading_font].fallback}. Body font: "${FONTS[design.body_font].name}", ${FONTS[design.body_font].fallback}.
-Files that already exist beside your pages: fonts.css (loads both fonts), logo.svg (wide, with the name), symbol.svg (square), illustration.svg (portrait 4:5, alt text: ${design.illustration_alt}).
+Files that already exist beside your pages, so link to them but do not send them back: fonts.css (loads both fonts), logo.svg (wide, with the name), symbol.svg (square), illustration.svg (portrait 4:5, alt text: ${design.illustration_alt}).
 </material>`;
   const rules = `Rules:
 - Plain HTML and CSS, with a small script.js only if the customer asked for something interactive. Link fonts.css and styles.css. symbol.svg is the favicon.
@@ -66,13 +66,13 @@ Files that already exist beside your pages: fonts.css (loads both fonts), logo.s
 
   let files = parseFiles(await ask("Build the website", previous
     ? `${spec}\n\n${rules}\n\nThe current website:\n${show(previous.files)}\n\nChange it as follows, keep everything else: ${task.brief}\n\nSend back every file in full.\n${FORMAT}`
-    : `${spec}\n\nTask: ${task.brief || task.title}\n\n${rules}\n\nBuild the website.\n${FORMAT}`));
+    : `${spec}\n\nTask: ${task.brief || task.title}\n\n${rules}\n\nBuild the website.\n${FORMAT}`), names);
   let issues = checkSite(files, names, facts);
   let rounds = 0;
   const repair = async (found: string[]) => {
     rounds++;
     const fixed = parseFiles(await ask(`Fix problems (${rounds})`,
-      `${spec}\n\n${rules}\n\nThis website has problems:\n${found.slice(0, 30).map((i) => `- ${i}`).join("\n")}\n\nThe website now:\n${show(files)}\n\nFix every problem and change nothing else. Send back each file you changed, in full.\n${FORMAT}`));
+      `${spec}\n\n${rules}\n\nThis website has problems:\n${found.slice(0, 30).map((i) => `- ${i}`).join("\n")}\n\nThe website now:\n${show(files)}\n\nFix every problem and change nothing else. Send back each file you changed, in full.\n${FORMAT}`), names);
     return { ...files, ...fixed };
   };
   while (issues.length && rounds < 3) {
