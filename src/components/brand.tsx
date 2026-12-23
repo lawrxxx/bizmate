@@ -26,3 +26,10 @@ export function TestStrip() {
     </p>
   );
 }
+export function BuiltOnStellar({ className }: { className?: string }) {
+  return (
+    <p className={cn("text-pencil", className)}>
+      Built on <a className="link" href="https://stellar.org" target="_blank" rel="noopener noreferrer">Stellar</a>
+    </p>
+  );
+}

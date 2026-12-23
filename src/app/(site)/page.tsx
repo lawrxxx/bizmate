@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Logo, TestStrip } from "@/components/brand";
+import { BuiltOnStellar, Logo, TestStrip } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 import { MAX_REVISIONS, SERVICES, SERVICE_IDS, expandServices } from "@/lib/services";
@@ -116,7 +116,8 @@ export default function Home() {
 
       <footer className="border-t border-rule bg-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-8">
-          <Logo /><Button asChild variant="outline"><Link href="/signup">Start a job</Link></Button>
+          <div><Logo /><BuiltOnStellar className="mt-1" /></div>
+          <Button asChild variant="outline"><Link href="/signup">Start a job</Link></Button>
         </div>
       </footer>
     </>
