@@ -58,15 +58,15 @@ export default async function Payments() {
       <h2 className="mt-10 mb-3 text-xl">History</h2>
       {txs.length === 0 ? <p className="sheet p-6 text-pencil">Nothing yet. Payments show up here as soon as you add test money or pay for a job.</p> : (
         <div className="sheet overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left">
-            <thead className="border-b border-rule text-pencil"><tr>{["When", "What", "Job", "Status", "Amount"].map((h, i) => <th key={h} scope="col" className={cn("px-5 py-3 font-semibold", i === 4 && "text-right")}>{h}</th>)}</tr></thead>
-            <tbody>
+          <table className="block w-full text-left md:table">
+            <thead className="hidden border-b md:table-header-group border-rule text-pencil"><tr>{["When", "What", "Job", "Status", "Amount"].map((h, i) => <th key={h} scope="col" className={cn("px-5 py-3 font-semibold", i === 4 && "text-right")}>{h}</th>)}</tr></thead>
+            <tbody className="block md:table-row-group">
               {txs.map((t) => (
-                <tr key={t.id} className="border-b border-hair last:border-0">
-                  <td className="num px-5 py-3 whitespace-nowrap">{formatTime(t.created_at)}</td><td className="px-5 py-3 font-semibold">{TX_LABEL[t.kind]}</td>
-                  <td className="px-5 py-3">{t.job_id ? <Link className="link" href={`/app/jobs/${t.job_id}`}>{title.get(t.job_id)}</Link> : "–"}</td>
-                  <td className={cn("px-5 py-3", t.status === "failed" && "font-semibold text-red")}>{STATE[t.status]}{t.status === "confirmed" && t.tx_hash && <>, <a className="link" href={explorerTx(t.tx_hash)} target="_blank" rel="noopener noreferrer">receipt</a></>}</td>
-                  <td className="num px-5 py-3 text-right font-semibold">{formatMoney(t.amount)}</td>
+                <tr key={t.id} className="grid grid-cols-[1fr_auto] gap-x-4 border-b border-hair px-5 py-3 last:border-0 md:table-row">
+                  <td className="num order-3 text-pencil md:px-5 md:py-3 md:whitespace-nowrap md:text-ink">{formatTime(t.created_at)}</td><td className="order-1 font-semibold md:px-5 md:py-3">{TX_LABEL[t.kind]}</td>
+                  <td className={cn("order-5 col-span-2 md:px-5 md:py-3", !t.job_id && "hidden md:table-cell")}>{t.job_id ? <Link className="link" href={`/app/jobs/${t.job_id}`}>{title.get(t.job_id)}</Link> : "–"}</td>
+                  <td className={cn("order-4 text-right md:px-5 md:py-3 md:text-left", t.status === "failed" && "font-semibold text-red")}>{STATE[t.status]}{t.status === "confirmed" && t.tx_hash && <>, <a className="link" href={explorerTx(t.tx_hash)} target="_blank" rel="noopener noreferrer">receipt</a></>}</td>
+                  <td className="num order-2 text-right font-semibold md:px-5 md:py-3">{formatMoney(t.amount)}</td>
                 </tr>
               ))}
             </tbody>

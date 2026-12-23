@@ -163,10 +163,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
     }
     return (
       <section className={cn("sheet p-6", job!.status === "disputed" && "sheet-pink")}>
-        <h2 className="text-2xl">{job!.needs_help && job!.status === "in_progress" ? "We've hit a snag" : status.label}</h2>
+        <h2 className="text-2xl">{job!.needs_help && job!.status === "in_progress" ? "We've hit a snag" : job!.status === "in_progress" ? "We're on it" : status.label}</h2>
         <p className="mt-2 max-w-prose">{job!.needs_help && !["completed", "refunded"].includes(job!.status) ? "One step didn't work and our team has been told. Your money is still safely on hold." : job!.status === "cancelled" && activity[0] ? activity[0].message : status.next}</p>
         {dispute && <div className="mt-4 border-t border-ink/20 pt-4"><p><strong>What you told us:</strong> {dispute.reason}</p>{dispute.decision_note && <p className="mt-2"><strong>Our decision:</strong> {dispute.decision_note}{dispute.refund_amount ? ` You get back ${formatMoney(dispute.refund_amount)}.` : ""}</p>}</div>}
-        {job!.status === "in_progress" && <div className="mt-4"><ReportProblem /></div>}
+        {job!.status === "in_progress" && <div className="mt-2 -ml-1"><ReportProblem /></div>}
       </section>
     );
   }

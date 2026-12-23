@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="border-b border-rule bg-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-7 px-5 pt-2 md:flex-nowrap md:pt-0">
           <div className="md:py-2.5"><Logo href="/app" /></div>
-          <nav aria-label="Main" className="order-3 flex w-full gap-6 overflow-x-auto md:order-none md:w-auto md:flex-1 md:self-end">
+          <nav aria-label="Main" className="order-3 flex w-full gap-6 overflow-x-auto md:order-none md:w-auto md:flex-1">
             <NavLinks links={[{ href: "/app", label: "Jobs", exact: true }, { href: "/app/payments", label: "Payments" }, { href: "/app/settings", label: "Settings" },
               ...(staff ? [{ href: "/admin", label: "Staff area" }] : [])]} />
           </nav>

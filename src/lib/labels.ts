@@ -14,7 +14,7 @@ export const JOB_STATUS: Record<JobStatus, { label: string; tone: "blue" | "yell
   proposed: { label: "Proposal ready", tone: "yellow", next: "Read the proposal and decide if you'd like to go ahead." },
   declined: { label: "Declined", tone: "grey", next: "You turned this proposal down. Nothing was charged." },
   awaiting_payment: { label: "Waiting for payment", tone: "yellow", next: "Pay to start the work. We hold the money until you accept the result." },
-  in_progress: { label: "In progress", tone: "blue", next: "We're working on it. You can close this page and come back." },
+  in_progress: { label: "In progress", tone: "blue", next: "You can close this page and come back. The work carries on." },
   review: { label: "Ready for review", tone: "yellow", next: "Look through the files, then accept the work or ask for changes." },
   disputed: { label: "On hold", tone: "red", next: "Your money stays on hold while we look into the problem you reported." },
   completed: { label: "Complete", tone: "green", next: "This job is finished. Your files stay here for whenever you need them." },

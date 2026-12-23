@@ -5,6 +5,7 @@ import { z } from "zod";
 const opt = z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().optional());
 const secretKey = z.string().regex(/^S[A-Z2-7]{55}$/, "must be a Stellar secret key (S...)");
 const address = z.string().regex(/^[GC][A-Z2-7]{55}$/, "must be a Stellar address");
+const withDefault = <T extends z.ZodType<string>>(s: T, d: string) => z.preprocess((v) => (v === "" || v === undefined ? d : v), s);
 const optional = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === "" ? undefined : v), s.optional());
 
 function group<T extends z.ZodRawShape>(name: string, shape: T) {
@@ -34,10 +35,10 @@ export const appEnv = group("The app", {
 });
 
 export const stellarEnv = group("Stellar testnet", {
-  STELLAR_RPC_URL: z.url().default("https://soroban-testnet.stellar.org"),
-  STELLAR_HORIZON_URL: z.url().default("https://horizon-testnet.stellar.org"),
-  STELLAR_FRIENDBOT_URL: z.url().default("https://friendbot.stellar.org"),
-  USDC_ISSUER: address.default("GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"),
+  STELLAR_RPC_URL: withDefault(z.url(), "https://soroban-testnet.stellar.org"),
+  STELLAR_HORIZON_URL: withDefault(z.url(), "https://horizon-testnet.stellar.org"),
+  STELLAR_FRIENDBOT_URL: withDefault(z.url(), "https://friendbot.stellar.org"),
+  USDC_ISSUER: withDefault(address, "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"),
   ESCROW_CONTRACT_ID: z.string().regex(/^C[A-Z2-7]{55}$/),
   OPERATOR_SECRET_KEY: secretKey,
   ARBITER_SECRET_KEY: secretKey,
@@ -50,7 +51,7 @@ export const x402Env = group("The page check service", {
   X402_SELLER_ADDRESS: address,
   X402_FACILITATOR_URL: optional(z.url()),
   X402_FACILITATOR_SECRET_KEY: optional(secretKey),
-  X402_PAGE_CHECK_PRICE: z.string().default("0.05"),
+  X402_PAGE_CHECK_PRICE: withDefault(z.string(), "0.05"),
 });
 
 export const llmEnv = group("The AI model", {

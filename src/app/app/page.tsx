@@ -62,7 +62,7 @@ export default async function Dashboard() {
                       <span className="block truncate text-lg font-bold">{j.title}</span>
                       <span className={g.title === "Your turn" ? "text-ink/80" : "text-pencil"}>{now ? `Now: ${now.title}` : JOB_STATUS[j.status].next}</span>
                     </span>
-                    <Badge tone={g.title === "Your turn" ? "grey" : JOB_STATUS[j.status].tone} className={g.title === "Your turn" ? "border-ink/40 bg-paper text-ink" : ""}>{JOB_STATUS[j.status].label}</Badge>
+                    <Badge tone={g.title === "Your turn" ? "grey" : JOB_STATUS[j.status].tone} className={cn("justify-self-start", g.title === "Your turn" && "border-ink/40 bg-paper text-ink")}>{JOB_STATUS[j.status].label}</Badge>
                     <span className="num sm:text-right"><span className="block font-semibold">{j.price ? formatMoney(j.price) : ""}</span><span className="label">{formatDate(j.created_at)}</span></span>
                   </Link>
                 </li>

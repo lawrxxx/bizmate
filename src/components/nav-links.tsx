@@ -9,8 +9,8 @@ export function NavLinks({ links, invert }: { links: { href: string; label: stri
     const on = l.exact ? path === l.href || path.startsWith(`${l.href}/jobs`) : path.startsWith(l.href);
     return (
       <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
-        className={cn("inline-flex min-h-11 items-center border-b-[3px] border-transparent px-1 font-semibold whitespace-nowrap hover:border-rule",
-          on && (invert ? "border-yellow hover:border-yellow" : "border-ink hover:border-ink"))}>
+        className={cn("inline-flex min-h-11 items-center border-y-[3px] border-transparent px-1 md:min-h-16 font-semibold whitespace-nowrap hover:border-b-rule",
+          on && (invert ? "border-b-yellow hover:border-b-yellow" : "border-b-ink hover:border-b-ink"))}>
         {l.label}
       </Link>
     );
