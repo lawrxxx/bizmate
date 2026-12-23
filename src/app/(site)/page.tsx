@@ -34,10 +34,11 @@ export default function Home() {
       <main>
         <section className="mx-auto grid max-w-6xl items-start gap-12 px-5 pt-10 pb-20 lg:grid-cols-[1fr_1.05fr] lg:pt-20">
           <div className="lg:pt-6">
-            <h1 className="text-[clamp(2.6rem,6.2vw,4.6rem)] leading-[0.98] tracking-[-0.035em]">Hand over your to-do list.</h1>
+            <h1 className="text-[clamp(2.6rem,6.2vw,4.6rem)] leading-[0.98] tracking-[-0.035em]">Your business website, made by an AI team.</h1>
             <p className="mt-6 max-w-md text-xl leading-relaxed">
-              BizMate is one company with an AI team behind it. A small business says what it needs, the team plans it and does it, and the payment stays in escrow until the work is accepted.
+              Tell us what you need. AI agents research your market, write the words, design your logo and build the site. Your payment is held safely in escrow until you accept the work.
             </p>
+            <p className="mt-4 max-w-md text-pencil">Only need a logo, some writing or market research? Ask for just that.</p>
           </div>
           <form action="/signup" className="sheet triplicate mr-2.5 border-ink/60">
             <h2 className="border-b border-ink/60 px-5 py-3 text-lg">New job</h2>
