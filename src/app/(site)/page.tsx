@@ -18,6 +18,12 @@ const TEAM = [
   ["AI CFO", "Reviews every purchase the others ask for. It never holds the money."],
 ] as const;
 
+/** Said by invited testers after finishing a job on the live site. Their own words, used without their names. */
+const TESTERS = [
+  ["It was seamless and I loved my results.", "Asked for a website"],
+  ["I liked what it made for me, I will be using it.", "Asked for a Facebook content plan"],
+] as const;
+
 export default function Home() {
   return (
     <>
@@ -53,6 +59,20 @@ export default function Home() {
               </div>
             </div>
           </form>
+        </section>
+
+        <section aria-labelledby="testers" className="border-t border-rule bg-paper">
+          <div className="mx-auto max-w-6xl gap-16 px-5 py-14 lg:grid lg:grid-cols-[18rem_1fr]">
+            <h2 id="testers" className="text-2xl">From people who tested it</h2>
+            <div className="mt-6 grid gap-8 sm:grid-cols-2 lg:mt-0">
+              {TESTERS.map(([words, job]) => (
+                <figure key={job}>
+                  <blockquote className="text-xl leading-relaxed font-semibold">&ldquo;{words}&rdquo;</blockquote>
+                  <figcaption className="mt-2 text-pencil">{job}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section id="why" className="border-t border-rule">

@@ -6,6 +6,10 @@ It is a working prototype, built for Stellar Hacks: Full Orbit. It runs only on 
 
 **Live:** https://bizmate-two.vercel.app
 
+![A finished website job in BizMate: the delivered website and logo files, the escrow's transactions on Stellar testnet, and the AI CFO's decision on the agent's purchase](docs/images/finished-job.png)
+
+*A finished job for a made-up restaurant, from one of our own runs with live AI agents.*
+
 ## The problem, and who it's for
 
 A restaurant about to open needs a website. That means someone to look at the market, write the words, draw the logo and build the pages. The owner either hires those people and keeps them in step, or does it after closing time with a handful of AI tools, carrying everything from one to the next.
@@ -30,7 +34,7 @@ Nothing is simulated. If the AI service, the payment network or the database isn
 | | Status |
 | --- | --- |
 | Escrow contract: fund, limited spending, deliver, accept, dispute, refund, reclaim | Works on public testnet. 15 contract tests |
-| Passkey sign-up, smart account and passkey-approved payments | Works on public testnet, tested in a browser with a virtual passkey. Not yet tried on a real phone |
+| Passkey sign-up, smart account and passkey-approved payments | Works on public testnet. Our automated tests use a virtual passkey, and invited testers have signed up and paid with their own on the live site |
 | Agent spending: rules, AI CFO, budget lock, contract, x402 payment | Works on public testnet |
 | The x402 seller | Run by us. The app sells the page check to itself through a separate address. The check and the payment are real |
 | The four agents, from request to finished website | Works with live Gemini models, in about two to five minutes a job. Artwork is the weakest part, and depends on which model answers |
@@ -61,7 +65,13 @@ All on Stellar testnet.
 | Work marked as delivered |  | [`054d98e5c6…`](https://stellar.expert/explorer/testnet/tx/054d98e5c601218c003ba615c8c44d17acf0f757e9b134d66477f0576edf64ec) |
 | Customer accepts, escrow settles | 14.95 | [`da82f962a0…`](https://stellar.expert/explorer/testnet/tx/da82f962a0aa7af9f74e7b0b77cb2e92a205393f3e37ef5a3bb08ba2b7b24911) |
 
-**A job run by hand on the live site**, 23 December 2026, with a real passkey and no script. The web developer agent asked to buy a page check, the AI CFO approved it, and the contract released the money: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/71aecc501145a6b75d8d2b7949bda23b00937307e6ea8ed8258d6208e047c095), [0.05 released for the agent](https://stellar.expert/explorer/testnet/tx/f0977b7187cfda0a847c0f9d23ee94ebbe4e1a10d4a56f5272b73d813f293c6b), [0.05 paid to the service over x402](https://stellar.expert/explorer/testnet/tx/ea83c89c820d81aa2e426103820aa23b228898902fd2c7ca4242f863ab77f052) and [work delivered](https://stellar.expert/explorer/testnet/tx/2b3e80c98d97c060c98d43041da478bcd3b31942bbfb77dc5b1a6be2c08529d3).
+**Three invited testers used the live site** on 23 December 2026, each on their own account. They asked for a website, a Facebook content plan and market research. All three went from sign-up to payout, and none asked for changes. Two told us afterwards:
+
+> "It was seamless and I loved my results." (website)
+
+> "I liked what it made for me, I will be using it." (content plan)
+
+**The website job from those tests** is the one where an agent spent money. The web developer agent asked to buy a page check, the AI CFO approved it, and the contract released the money: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/71aecc501145a6b75d8d2b7949bda23b00937307e6ea8ed8258d6208e047c095), [0.05 released for the agent](https://stellar.expert/explorer/testnet/tx/f0977b7187cfda0a847c0f9d23ee94ebbe4e1a10d4a56f5272b73d813f293c6b), [0.05 paid to the service over x402](https://stellar.expert/explorer/testnet/tx/ea83c89c820d81aa2e426103820aa23b228898902fd2c7ca4242f863ab77f052), [work delivered](https://stellar.expert/explorer/testnet/tx/2b3e80c98d97c060c98d43041da478bcd3b31942bbfb77dc5b1a6be2c08529d3) and [14.95 released on acceptance](https://stellar.expert/explorer/testnet/tx/e1fc810b158f9fcdb5e2b7952b1ffc309222e4c2d2bda8977bdb2b3117933d20). The other two payouts: [content plan, 3.00](https://stellar.expert/explorer/testnet/tx/2666e078cb3d6a717264762d40a39fab533a5e7ae24beec536541803b15acd5c) and [research, 3.00](https://stellar.expert/explorer/testnet/tx/1dbd428d3b6b331ed414a297e345d5efac298117a80ab35ddb22dbd3a7bf95b8).
 
 **An earlier job on the live site**, a website for BizMate itself, went through to payout: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/8632d0e01d5c3899f290960a52f9ec9dc324ffbb248e11502ae044269c1688c0), [work delivered](https://stellar.expert/explorer/testnet/tx/62ce56fe4650eb45f173d91f6efdec0c424d3f1574acd850bac24a1e7e966570) and [15.00 released on acceptance](https://stellar.expert/explorer/testnet/tx/2948bd21d7151272d221c7732297c1f89b2c37a8ef3cce8795b36fa6b095c8ff). We ran that one with a script and a virtual passkey as well.
 
