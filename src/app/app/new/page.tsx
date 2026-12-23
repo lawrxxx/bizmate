@@ -4,7 +4,6 @@ import { submitRequest } from "@/app/actions/jobs";
 import { ActionForm, AreaField, SubmitButton } from "@/components/action-form";
 import { DraftClear } from "@/components/draft-keeper";
 import { formatMoney } from "@/lib/money";
-import { isSampleJob } from "@/lib/sample";
 import { SERVICES, SERVICE_IDS, expandServices } from "@/lib/services";
 import { requireBusiness } from "@/server/auth";
 import { canTakeWork } from "@/server/env";
@@ -13,14 +12,13 @@ export const metadata: Metadata = { title: "New job" };
 export default async function NewJob({ searchParams }: { searchParams: Promise<{ request?: string }> }) {
   await requireBusiness();
   const { request } = await searchParams;
-  const sample = isSampleJob({ request: request ?? "" });
+  const open = canTakeWork();
   const total = (s: (typeof SERVICE_IDS)[number]) => expandServices([s]).reduce((n, x) => n + SERVICES[x].price, 0n);
   return (
     <div className="mx-auto max-w-2xl">
       <DraftClear />
       <h1 className="text-4xl">New job</h1>
-      {sample && <p className="mt-3 text-pencil">This is the sample job. Send it as it is, or change anything you like.</p>}
-      {!canTakeWork() && <p className="sheet sheet-pink mt-5 p-4 font-semibold">Proposals are unavailable right now because this copy of the prototype isn&apos;t fully set up. You can send your request, and it will wait here until it is.</p>}
+      {!open && <p role="status" className="sheet sheet-pink mt-5 p-4"><strong className="block">New jobs are paused</strong>The AI service or the payment network isn&apos;t connected, so the agents couldn&apos;t do the work. Please try again later. Your existing jobs aren&apos;t affected.</p>}
       <ActionForm action={submitRequest} hidden={{ id: randomUUID() }} className="sheet mt-6 grid gap-7 p-6 sm:p-8">
         <AreaField name="request" label="What do you need done?" hint="Write it the way you'd say it. Mention anything that must be included." defaultValue={request?.slice(0, 1500)} className="min-h-44 text-lg" required minLength={20} maxLength={6000} />
         <fieldset>
@@ -29,7 +27,7 @@ export default async function NewJob({ searchParams }: { searchParams: Promise<{
           <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
             {SERVICE_IDS.map((s) => (
               <label key={s} className="flex gap-3 rounded-sheet border border-rule p-3.5 hover:border-ink has-checked:border-pen has-checked:bg-pen-wash">
-                <input type="checkbox" name="services" value={s} defaultChecked={sample && s === "website"} className="mt-1 size-4.5 shrink-0 accent-pen" />
+                <input type="checkbox" name="services" value={s} className="mt-1 size-4.5 shrink-0 accent-pen" />
                 <span><span className="font-semibold">{SERVICES[s].label}</span> <span className="num text-pencil">{formatMoney(total(s))}</span><span className="block text-sm text-pencil">{SERVICES[s].short}</span></span>
               </label>
             ))}
@@ -41,7 +39,7 @@ export default async function NewJob({ searchParams }: { searchParams: Promise<{
           <input id="files" name="files" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf"
             className="mt-1 rounded-sheet border border-dashed border-ink/45 p-3 text-sm file:mr-4 file:min-h-9 file:rounded-sheet file:border file:border-solid file:border-ink/70 file:bg-paper file:px-3 file:font-semibold" />
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><SubmitButton size="lg" busy="Sending…">Get a proposal</SubmitButton><p className="text-pencil">Nothing to pay yet. Prices are in test USDC.</p></div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><SubmitButton size="lg" busy="Sending…" disabled={!open}>Get a proposal</SubmitButton><p className="text-pencil">Nothing to pay yet. Prices are in test USDC.</p></div>
       </ActionForm>
     </div>
   );

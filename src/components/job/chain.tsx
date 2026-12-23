@@ -14,7 +14,7 @@ const ON_CHAIN: Record<string, string> = {
 
 /** What the escrow contract itself says right now, not what our database thinks. */
 export async function EscrowNow({ job }: { job: Job }) {
-  if (!stellarEnv.ready()) return <p className="text-pencil">Unavailable. Stellar isn&apos;t set up on this copy.</p>;
+  if (!stellarEnv.ready()) return <p className="text-pencil">Unavailable. Payments aren&apos;t connected right now.</p>;
   const j = await readJob(job.id).catch(() => undefined);
   if (j === undefined) return <p className="text-pencil">Unavailable. The test network didn&apos;t answer.</p>;
   if (j === null) return <p className="text-pencil">This job isn&apos;t on-chain yet.</p>;

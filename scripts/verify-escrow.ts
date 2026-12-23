@@ -1,8 +1,8 @@
 /**
- * The money side of BizMate in one command, on public Stellar testnet.
+ * Checks the escrow contract on public Stellar testnet, from a fresh deployment.
  * Needs no keys, no .env and no database:
  *
- *   npm run demo
+ *   npm run verify:escrow
  *
  * It opens fresh accounts, deploys this repository's escrow contract, and takes
  * two jobs through it: one the customer accepts and one that is refunded. In
@@ -11,9 +11,8 @@
  *
  * The AI agents, passkeys and x402 are not part of this. They need the full app.
  *
- * With `-- --leave-open` it stops after the spending and prints the settings for
- * the live check on /demo (src/lib/guard-job.ts). Set TEST_FLOAT_SECRET_KEY to
- * use Circle's testnet USDC. Otherwise the run issues its own test asset.
+ * Set TEST_FLOAT_SECRET_KEY to use Circle's testnet USDC. Otherwise the run
+ * issues its own test asset.
  */
 import { randomBytes } from "node:crypto";
 import { Address, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
@@ -23,9 +22,8 @@ import { PAYMENT_LIMIT_BPS, SPEND_LIMIT_BPS } from "../src/lib/services";
 import { explorerAddress, explorerTx } from "../src/lib/testnet";
 import { artifact, assertTestnet, deploy, open, send, server, upload, usdc as circle } from "./chain";
 
-const leaveOpen = process.argv.includes("--leave-open");
 const float = process.env.TEST_FLOAT_SECRET_KEY ? Keypair.fromSecret(process.env.TEST_FLOAT_SECRET_KEY) : null;
-const PRICE = parseUsdc("15"), SPEND = (PRICE * SPEND_LIMIT_BPS) / 10_000n, EACH = (PRICE * PAYMENT_LIMIT_BPS) / 10_000n;
+const PRICE = parseUsdc("15");
 
 const addr = (a: string) => new Address(a).toScVal();
 const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
@@ -75,9 +73,8 @@ async function main() {
   const pay = (job: Buffer, payment: Buffer, to: Keypair, amount: bigint) => [bytes(job), bytes(payment), addr(to.publicKey()), i128(amount)] as const;
 
   const job = randomBytes(32), first = randomBytes(32);
-  // Left open, the job gives nothing back, so it takes the whole balance. Otherwise keep some for the second job.
-  const second = parseUsdc("3"), price = leaveOpen ? PRICE : PRICE - second;
-  const limit = leaveOpen ? SPEND : (price * SPEND_LIMIT_BPS) / 10_000n, each = leaveOpen ? EACH : (price * PAYMENT_LIMIT_BPS) / 10_000n;
+  const second = parseUsdc("3"), price = PRICE - second; // keep some for the second job
+  const limit = (price * SPEND_LIMIT_BPS) / 10_000n, each = (price * PAYMENT_LIMIT_BPS) / 10_000n;
   console.log("Job 1: funded, spent from, accepted");
   await create(job, price, limit, each);
   await refused("Agents spend before the customer has paid", "WrongStatus", operator, "spend", ...pay(job, first, spender, 1n));
@@ -93,12 +90,6 @@ async function main() {
   await refused("Pay more than is left of the job's budget", "OverSpendLimit", operator, "spend", ...pay(job, randomBytes(32), spender, next));
   await refused("Release the payment before the work is delivered", "WrongStatus", customer, "accept", bytes(job));
 
-  if (leaveOpen) {
-    console.log(`\nLeft open, holding ${formatMoney(await held(job))}. For src/lib/guard-job.ts:\n${JSON.stringify({
-      contract: id, job: job.toString("hex"), paid: first.toString("hex"), operator: operator.publicKey(), payee: spender.publicKey(), stranger: stranger.publicKey(),
-    }, null, 2)}`);
-    return;
-  }
   console.log("");
   await step("Backend marks the work delivered, which closes the budget", operator, "deliver", bytes(job));
   await refused("Agents spend after delivery", "WrongStatus", operator, "spend", ...pay(job, randomBytes(32), spender, 1n));

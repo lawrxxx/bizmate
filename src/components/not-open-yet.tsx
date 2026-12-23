@@ -1,6 +1,9 @@
-import Link from "next/link";
-
-/** Shown when this copy of the app has no working way to sign in yet. */
+/** Shown when this site has no database or keys behind it, so nobody can sign in. */
 export function NotOpenYet() {
-  return <p role="status" className="sheet sheet-yellow mt-6 p-4">Sign-in isn&apos;t switched on for this copy of the prototype yet. Until it is, you can <Link className="link text-ink" href="/demo">see how the demo works and check a recorded run on testnet</Link>.</p>;
+  return (
+    <div role="status" className="sheet sheet-yellow mt-6 p-4">
+      <p className="font-semibold">Accounts aren&apos;t available right now</p>
+      <p className="mt-1">This site isn&apos;t connected to its account service, so you can&apos;t sign up or sign in. It&apos;s not something you can fix from here. Please try again later.</p>
+    </div>
+  );
 }

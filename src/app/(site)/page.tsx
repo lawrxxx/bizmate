@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BuiltOnStellar, Logo, TestStrip } from "@/components/brand";
+import { BuiltOnStellar, Logo } from "@/components/brand";
 import { TestnetLabel } from "@/components/testnet";
 import { Button } from "@/components/ui/button";
 import { AGENT_LABEL } from "@/lib/labels";
@@ -21,14 +21,13 @@ const TEAM = [
 export default function Home() {
   return (
     <>
-      <TestStrip />
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
         <Logo />
         <nav className="flex items-center gap-1 sm:gap-5" aria-label="Main">
-          <Link href="/demo" className="hidden min-h-11 items-center px-2 font-semibold hover:underline sm:inline-flex">How it works</Link>
+          <a href="#how" className="hidden min-h-11 items-center px-2 font-semibold hover:underline sm:inline-flex">How it works</a>
           <a href="#escrow" className="hidden min-h-11 items-center px-2 font-semibold hover:underline sm:inline-flex">Escrow</a>
           <Link href="/login" className="inline-flex min-h-11 items-center px-2 font-semibold hover:underline">Sign in</Link>
-          <Button asChild size="sm" className="min-h-11"><Link href="/signup">Try the demo</Link></Button>
+          <Button asChild size="sm" className="min-h-11"><Link href="/signup">Get started</Link></Button>
         </nav>
       </header>
 
@@ -41,9 +40,7 @@ export default function Home() {
             </p>
           </div>
           <form action="/signup" className="sheet triplicate mr-2.5 border-ink/60">
-            <div className="flex items-baseline justify-between border-b border-ink/60 px-5 py-3">
-              <h2 className="text-lg">New job</h2><span className="label">Try it with a made-up business</span>
-            </div>
+            <h2 className="border-b border-ink/60 px-5 py-3 text-lg">New job</h2>
             <div className="p-5">
               <label htmlFor="request" className="font-semibold">What do you need done?</label>
               <textarea id="request" name="request" rows={6} maxLength={1500} required minLength={20}
@@ -51,7 +48,7 @@ export default function Home() {
                 className="mt-2 w-full resize-y rounded-sheet border border-ink/45 bg-paper px-3 py-2.5 text-lg leading-relaxed placeholder:text-pencil/80" />
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Button type="submit" size="lg">Get a proposal</Button>
-                <p className="text-pencil">Runs on testnet. No real money.</p>
+                <p className="text-pencil">Nothing to pay until you agree a price.</p>
               </div>
             </div>
           </form>
@@ -72,7 +69,7 @@ export default function Home() {
           <div className="mx-auto max-w-6xl gap-16 px-5 py-20 lg:grid lg:grid-cols-[18rem_1fr]">
             <div>
               <h2 className="text-4xl">What you can hand over</h2>
-              <p className="mt-4 text-pencil">Fixed sample prices in test USDC. They show how a job is paid for and aren&apos;t an offer to buy.</p>
+              <p className="mt-4 text-pencil">Fixed prices in test USDC. You see the total before any work starts.</p>
             </div>
             <div className="mt-10 lg:mt-1">
               <ul className="border-t-2 border-ink">
@@ -89,16 +86,16 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-5 py-20">
+        <section id="how" className="mx-auto max-w-6xl px-5 py-20">
           <h2 className="max-w-xl text-4xl">You always know where your job stands</h2>
           <div className="mt-10 grid gap-10 lg:grid-cols-[1.25fr_1fr]">
             <figure className="sheet mr-2.5 border-ink/60 triplicate">
-              <figcaption className="flex items-baseline justify-between border-b border-ink/60 px-5 py-3"><span className="text-lg font-bold">Website for a new restaurant</span><span className="label">Sample job</span></figcaption>
+              <figcaption className="border-b border-ink/60 px-5 py-3 text-lg font-bold">What happens in a website job</figcaption>
               <ol className="px-5">
-                {([["Research your market", "Done"], ["Write the words", "Done"], ["Design the look", "Working on it"], ["Build the website", "Up next"], ["Check everything and hand it over", "Up next"]] as const).map(([t, s], i) => (
-                  <li key={t} className="flex items-center gap-4 border-b border-hair py-3.5 last:border-0">
-                    <span className={`num grid size-7 shrink-0 place-items-center rounded-full border text-sm font-bold ${s === "Done" ? "border-green bg-green text-white" : s === "Working on it" ? "border-pen text-pen" : "border-rule text-pencil"}`}>{i + 1}</span>
-                    <span className="flex-1 font-semibold">{t}</span><span className={s === "Working on it" ? "font-semibold text-pen" : "text-pencil"}>{s}</span>
+                {([["Research your market", AGENT_LABEL.research_analyst], ["Write the words", AGENT_LABEL.content_strategist], ["Design the look", AGENT_LABEL.graphic_designer], ["Build the website", AGENT_LABEL.web_developer], ["Check everything and hand it over", AGENT_LABEL.coordinator]] as const).map(([t, who], i) => (
+                  <li key={t} className="flex flex-wrap items-center gap-x-4 border-b border-hair py-3.5 last:border-0">
+                    <span className="num grid size-7 shrink-0 place-items-center rounded-full border border-ink/60 text-sm font-bold">{i + 1}</span>
+                    <span className="flex-1 font-semibold">{t}</span><span className="text-pencil">{who}</span>
                   </li>
                 ))}
               </ol>
@@ -128,7 +125,7 @@ export default function Home() {
             <div className="grid gap-5 text-lg leading-relaxed">
               <p>When you pay for a job, the test USDC goes into a Soroban escrow contract, set aside for that job alone. You sign for it with your passkey, and it&apos;s released when you accept the work.</p>
               <p>If something isn&apos;t right, report it. The escrow stays locked until a person has decided how to split it.</p>
-              <p>Agents can ask to buy a small outside service, like a check of a finished page. The AI CFO reviews each request, but the escrow contract has the last word: at most a tenth of the price, and only to accounts on its list. <Link className="link text-ink" href="/demo#limits">Try to overspend</Link>.</p>
+              <p>Agents can ask to buy a small service over x402. Today that&apos;s a check of the finished page, which BizMate runs itself. The AI CFO reviews each request, but the escrow contract has the last word: at most a tenth of the price, and only to accounts on its list.</p>
             </div>
           </div>
         </section>
@@ -136,11 +133,10 @@ export default function Home() {
         <section className="mx-auto max-w-6xl gap-16 px-5 py-20 lg:grid lg:grid-cols-[18rem_1fr]">
           <h2 className="text-4xl">Good to know</h2>
           <dl className="mt-8 grid gap-8 lg:mt-1">
-            {[["Is BizMate a real business?", "Not today. It's a hackathon prototype that shows how AI agents can coordinate business work and handle money safely on Stellar. The app works, but it isn't taking on real customers."],
-              ["Is there a person involved?", "AI agents, following a fixed process with checks at each step. Problems and disputes go to a person."],
+            {[["Is there a person involved?", "AI agents, following a fixed process with checks at each step. Problems and disputes go to a person."],
               ["What do I get at the end?", "Real files: documents you can open in Word, logos and graphics, and a website you can open and keep."],
               ["What can't the agents do?", "Online shops, booking systems and hosting. If you ask for one, the proposal says so before you pay."],
-              ["Is this real money?", "No. Payments are real transactions on Stellar's test network, but test USDC has no value. The app refuses to run on the public network."]].map(([q, a]) => (
+              ["Do I pay with real money?", "No. BizMate is a prototype and runs only on Stellar testnet. Your payments are real transactions there, made in test USDC, which has no cash value."]].map(([q, a]) => (
               <div key={q} className="border-t border-rule pt-5"><dt className="text-xl font-bold">{q}</dt><dd className="mt-2 max-w-2xl text-pencil">{a}</dd></div>
             ))}
           </dl>
@@ -150,7 +146,7 @@ export default function Home() {
       <footer className="border-t border-rule bg-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-8">
           <div><Logo /><BuiltOnStellar className="mt-1" /></div>
-          <Button asChild variant="outline"><Link href="/signup">Try the demo</Link></Button>
+          <Button asChild variant="outline"><Link href="/signup">Get started</Link></Button>
         </div>
       </footer>
     </>

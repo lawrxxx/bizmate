@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireBusiness, requireSession, requireUser } from "@/server/auth";
-import { SAMPLE_BUSINESS, SAMPLE_REQUEST } from "@/lib/sample";
 import { maybe, must, serviceDb, userDb } from "@/server/db";
 import { appEnv, emailOn } from "@/server/env";
 import { UserError, limit } from "@/server/jobs";
@@ -114,10 +113,9 @@ const business = z.object({
 export async function createBusiness(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
     const user = await requireUser();
-    const sample = f.get("sample") === "yes";
-    const v = business.parse(sample ? SAMPLE_BUSINESS : form(f));
+    const v = business.parse(form(f));
     await must(serviceDb().rpc("create_business", { p_user: user.id, p: v }));
-    const draft = form(f).draft || (sample ? SAMPLE_REQUEST : "");
+    const { draft } = form(f);
     redirect(draft ? `/app/new?request=${encodeURIComponent(draft.slice(0, 1500))}` : "/app");
   });
 }

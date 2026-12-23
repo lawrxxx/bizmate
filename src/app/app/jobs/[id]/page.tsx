@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { answerProposal, askForChanges, topUp } from "@/app/actions/jobs";
+import { answerProposal, askForChanges, topUp, tryAgain } from "@/app/actions/jobs";
 import { ActionForm, AreaField, SubmitButton } from "@/components/action-form";
 import { EscrowNow, SpendingChecks, Transactions } from "@/components/job/chain";
 import { Files } from "@/components/job/files";
@@ -14,7 +14,6 @@ import { Dialog } from "@/components/ui/dialog";
 import { TestnetLabel } from "@/components/testnet";
 import { AGENT_LABEL, JOB_STATUS } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
-import { isSampleJob } from "@/lib/sample";
 import { MAX_REVISIONS } from "@/lib/services";
 import type { Activity, ChainTx, Deliverable, Dispute, Job, JobFile, Proposal, SpendRequest, TaskView } from "@/lib/types";
 import { cn, formatDate, formatTime } from "@/lib/utils";
@@ -69,7 +68,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
       <header className="mb-7">
         <div className="flex flex-wrap items-start justify-between gap-3"><h1 className="max-w-3xl text-4xl">{job.title}</h1><Badge tone={status.tone} className="mt-1.5 text-base">{status.label}</Badge></div>
         <dl className="num mt-4 flex flex-wrap gap-x-8 gap-y-1 text-pencil">
-          {[["Job number", `${job.number}${isSampleJob(job) ? " (sample job)" : ""}`], ["Asked for", formatDate(job.created_at)], ...(job.price ? [["Price", formatMoney(job.price)]] : []), ...(job.closed_at ? [["Closed", formatDate(job.closed_at)]] : [])].map(([k, v]) => (
+          {[["Job number", String(job.number)], ["Asked for", formatDate(job.created_at)], ...(job.price ? [["Price", formatMoney(job.price)]] : []), ...(job.closed_at ? [["Closed", formatDate(job.closed_at)]] : [])].map(([k, v]) => (
             <div key={k} className="flex gap-2"><dt>{k}</dt><dd className="font-semibold text-ink">{v}</dd></div>
           ))}
         </dl>
@@ -160,10 +159,23 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
         </section>
       );
     }
+    const planning = job!.status === "planning";
+    if (tasks.some((t) => t.status === "failed") && (planning || job!.status === "in_progress")) {
+      return (
+        <section className="sheet sheet-pink p-6">
+          <h2 className="text-2xl">{planning ? "We couldn't write your proposal" : "One step didn't work"}</h2>
+          <p className="mt-2 max-w-prose">{`We tried several times. Either the AI service didn't answer, or its work didn't pass our checks. ${planning ? "Nothing has been paid." : "Finished steps are kept, and your payment is still in escrow."}`}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <ActionForm action={tryAgain} hidden={hidden}><SubmitButton busy="Starting again…">Try again</SubmitButton></ActionForm>
+            {!planning && <ReportProblem />}
+          </div>
+        </section>
+      );
+    }
     return (
       <section className={cn("sheet p-6", job!.status === "disputed" && "sheet-pink")}>
-        <h2 className="text-2xl">{job!.needs_help && job!.status === "in_progress" ? "One step is stuck" : job!.status === "in_progress" ? "The agents are on it" : status.label}</h2>
-        <p className="mt-2 max-w-prose">{job!.needs_help && !["completed", "refunded"].includes(job!.status) ? "One step didn't work, so it's been flagged for the project team. The test USDC is still in escrow." : job!.status === "cancelled" && activity[0] ? activity[0].message : status.next}</p>
+        <h2 className="text-2xl">{job!.needs_help && job!.status === "in_progress" ? "A payment needs a closer look" : job!.status === "in_progress" ? "The agents are on it" : status.label}</h2>
+        <p className="mt-2 max-w-prose">{job!.needs_help && job!.status === "in_progress" ? "A testnet transaction for this job didn't go through as expected, so a person has to check it. The list of transactions shows where it stopped." : job!.status === "cancelled" && activity[0] ? activity[0].message : status.next}</p>
         {dispute && <div className="mt-4 border-t border-ink/20 pt-4"><p><strong>What you told us:</strong> {dispute.reason}</p>{dispute.decision_note && <p className="mt-2"><strong>Our decision:</strong> {dispute.decision_note}{dispute.refund_amount ? ` You get back ${formatMoney(dispute.refund_amount)}.` : ""}</p>}</div>}
         {job!.status === "in_progress" && <div className="mt-2 -ml-1"><ReportProblem /></div>}
       </section>
@@ -173,7 +185,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   function ReportProblem() {
     return (
       <Approve ask={{ kind: "report", job: job!.id, reason: "" }} by={by} trigger={<Button variant="ghost" size="link">Report a problem</Button>} title="Report a problem" blanks={[{ name: "reason", label: "What went wrong?" }]} confirm="Stop and report" busyText="Pausing the job…"
-        text="This stops the work and locks the test USDC in escrow. Someone on the project team decides how to split it by hand, so on this demo it can take a while." />
+        text="This stops the work and locks the test USDC in escrow. A person then decides how to split it, so it can take a while." />
     );
   }
 }

@@ -26,7 +26,6 @@ test("everything works with a passkey, and nothing asks for an email", async ({ 
   await page.goto("/signup");
   await page.getByLabel("Your name").fill("Noor");
   await page.getByRole("button", { name: "Create account", exact: true }).click();
-  await page.getByText("Describe your own business instead").click();
   await page.getByLabel("Business name").fill("Noor Ltd");
   await page.getByLabel("Type of business").fill("Bakery");
   await page.getByLabel("What do you do?").fill("We bake sourdough, rolls and buns by hand every morning.");

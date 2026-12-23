@@ -39,7 +39,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           {email && <details className="mt-7 border-t border-rule pt-5"><summary className="link w-fit">Use email and password instead</summary>{byEmail}</details>}
         </>
       ) : email ? byEmail : <NotOpenYet />}
-      <p className="mt-7 border-t border-rule pt-5">New here? <Link className="link" href="/signup">Create a demo account</Link></p>
+      <p className="mt-7 border-t border-rule pt-5">New here? <Link className="link" href="/signup">Create an account</Link></p>
     </>
   );
 }

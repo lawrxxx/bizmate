@@ -1,5 +1,5 @@
 /**
- * BizMate is a testnet prototype. These are the checks that keep it there, and
+ * BizMate only runs on testnet. These are the checks that keep it there, and
  * the only place explorer links are made.
  */
 export const NETWORK_NAME = "Stellar testnet";

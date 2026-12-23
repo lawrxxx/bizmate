@@ -6,7 +6,8 @@ import { formatMoney } from "@/lib/money";
 import { SERVICE_IDS, type Service } from "@/lib/services";
 import { requireBusiness } from "@/server/auth";
 import { maybe, must, serviceDb, userDb } from "@/server/db";
-import { TOP_UP, UserError, addTestMoney, limit, requestChanges } from "@/server/jobs";
+import { TOP_UP, UserError, addTestMoney, limit, requestChanges, retryFailedSteps } from "@/server/jobs";
+import { canTakeWork } from "@/server/env";
 import { ownJob } from "@/server/passkeys/approvals";
 import { checkUploads, storeUploads } from "@/server/upload";
 import { wakeWorker } from "@/server/worker";
@@ -18,6 +19,7 @@ const refresh = (id: string) => { revalidatePath(`/app/jobs/${id}`); revalidateP
 export async function submitRequest(_: ActionState, f: FormData): Promise<ActionState> {
   return attempt(async () => {
     const { user, business } = await requireBusiness();
+    if (!canTakeWork()) throw new UserError("New jobs are paused, so nothing was sent. Please try again later.");
     const v = z.object({
       id: uuid,
       request: z.string().trim().min(20, "Tell us a little more, a sentence or two is enough.").max(6000, "Keep this under 6,000 characters."),
@@ -46,6 +48,16 @@ export async function answerProposal(_: ActionState, f: FormData): Promise<Actio
     if (!(await must(serviceDb().rpc("answer_proposal", { p_job: job.id, p_user: userId, p_accept: accept })))) {
       throw new UserError("This proposal has already been answered.");
     }
+    refresh(job.id);
+  });
+}
+
+/** After a step has used up its automatic tries. Only the failed steps run again. */
+export async function tryAgain(_: ActionState, f: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const { job, userId } = await theJob(f);
+    await retryFailedSteps(job, userId);
+    wakeWorker();
     refresh(job.id);
   });
 }

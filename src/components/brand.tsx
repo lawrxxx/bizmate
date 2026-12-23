@@ -19,13 +19,6 @@ export function Logo({ href = "/", invert }: { href?: string; invert?: boolean }
     </Link>
   );
 }
-export function TestStrip() {
-  return (
-    <p className="bg-ink px-4 py-2 text-center text-sm text-white">
-      Prototype on Stellar testnet. Payments use test USDC, which has no real value. <Link href="/demo" className="whitespace-nowrap underline underline-offset-3 hover:decoration-2">How the demo works</Link>
-    </p>
-  );
-}
 export function BuiltOnStellar({ className }: { className?: string }) {
   return (
     <p className={cn("text-pencil", className)}>

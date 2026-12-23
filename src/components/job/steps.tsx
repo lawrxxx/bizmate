@@ -4,7 +4,7 @@ import type { TaskView } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const WORD: Record<TaskView["status"], string> = {
-  waiting: "Up next", ready: "Starting", running: "Working on it", done: "Done", failed: "Needs our attention", cancelled: "Stopped",
+  waiting: "Up next", ready: "Starting", running: "Working on it", done: "Done", failed: "Didn't work", cancelled: "Stopped",
 };
 function took(t: TaskView) {
   if (!t.started_at || !t.finished_at) return null;

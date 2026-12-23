@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JOB_STATUS } from "@/lib/labels";
-import { SAMPLE_REQUEST, isSampleJob } from "@/lib/sample";
 import { formatMoney } from "@/lib/money";
 import type { Job, TaskView } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
@@ -26,8 +25,8 @@ export default async function Dashboard() {
       <div className="grid items-center gap-10 py-6 lg:grid-cols-[1.1fr_1fr]">
         <div>
           <h1 className="text-4xl">What&apos;s first on your list?</h1>
-          <p className="mt-4 max-w-md text-lg text-pencil">Start with the sample job, or describe one in your own words. The coordinator agent writes a proposal with a price in test USDC, usually within a few minutes.</p>
-          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"><Button asChild size="lg"><Link href={`/app/new?request=${encodeURIComponent(SAMPLE_REQUEST)}`}>Start the sample job</Link></Button><Link className="link" href="/demo">See the whole demo, step by step</Link></div>
+          <p className="mt-4 max-w-md text-lg text-pencil">Describe it in your own words. The coordinator agent writes a proposal with a price in test USDC, usually within a few minutes.</p>
+          <Button asChild size="lg" className="mt-7"><Link href="/app/new">Describe a job</Link></Button>
         </div>
         <ul className="sheet triplicate mr-2.5 border-ink/60">
           {["We need a website that shows what we do and how to reach us", "Find out who our competitors are and how we could stand out", "A logo and colours that don't look homemade", "A month of posts for our Instagram"].map((t) => (
@@ -60,7 +59,7 @@ export default async function Dashboard() {
                 <li key={j.id}>
                   <Link href={`/app/jobs/${j.id}`} className={cn("sheet grid items-center gap-x-6 gap-y-1 px-5 py-4 hover:border-ink sm:grid-cols-[1fr_auto_6rem]", g.title === "Your turn" && "sheet-yellow", j.status === "disputed" && "sheet-pink")}>
                     <span className="min-w-0">
-                      <span className="block truncate text-lg font-bold">{j.title}{isSampleJob(j) && <span className="font-normal text-pencil"> (sample job)</span>}</span>
+                      <span className="block truncate text-lg font-bold">{j.title}</span>
                       <span className={g.title === "Your turn" ? "text-ink/80" : "text-pencil"}>{now ? `Now: ${now.title}` : JOB_STATUS[j.status].next}</span>
                     </span>
                     <Badge tone={g.title === "Your turn" ? "grey" : JOB_STATUS[j.status].tone} className={cn("justify-self-start", g.title === "Your turn" && "border-ink/40 bg-paper text-ink")}>{JOB_STATUS[j.status].label}</Badge>

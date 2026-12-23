@@ -35,10 +35,10 @@ export default async function Settings() {
   return (
     <>
       <h1 className="mb-7 text-4xl">Settings</h1>
-      <Part title="Demo business" text="The agents use these details in their work. Changes apply to new work. Please don't enter anyone's real private details.">
+      <Part title="Your business" text="The agents use these details in their work, and so does the AI service behind them, so leave out anything private. Changes apply to new work.">
         <ActionForm action={updateBusiness} className="grid gap-5"><BusinessFields value={business} /><SubmitButton className="justify-self-start">Save business details</SubmitButton></ActionForm>
       </Part>
-      <Part title="Your name" text={byEmail ? `Your email is ${user.email}.` : "Shown on this demo account only."}>
+      <Part title="Your name" text={byEmail ? `Your email is ${user.email}.` : "Only shown on your account."}>
         <ActionForm action={updateProfile} className="grid max-w-sm gap-5"><TextField name="full_name" label="Your name" defaultValue={profile.full_name} autoComplete="name" required /><SubmitButton className="justify-self-start">Save name</SubmitButton></ActionForm>
       </Part>
       {passkeysReady() && (keys.length ? (

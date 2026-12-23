@@ -3,8 +3,8 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: { default: "BizMate: AI agents that do the work, paid through Stellar escrow", template: "%s · BizMate" },
-  description: "A working prototype on Stellar testnet. AI agents plan and do small business jobs, and test USDC waits in a Soroban escrow until you accept the work.",
+  title: { default: "BizMate: one company with an AI team, paid through Stellar escrow", template: "%s · BizMate" },
+  description: "Say what your business needs. An AI team plans it and does it, and your payment waits in a Soroban escrow on Stellar testnet until you accept the work.",
 };
 export const viewport: Viewport = { themeColor: "#171a26" };
 

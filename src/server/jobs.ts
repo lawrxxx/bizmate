@@ -125,6 +125,14 @@ export async function addTestMoney(businessId: string, userId: string, job?: Job
   return outcome(await settle(key, randomUUID(), 30_000));
 }
 
+export async function retryFailedSteps(job: Job, userId: string): Promise<void> {
+  if (!["planning", "in_progress"].includes(job.status)) throw new UserError("This job has moved on. Refresh the page to see where it stands.");
+  if (!canTakeWork()) throw new UserError("The AI service isn't connected right now. Please try again later.");
+  await limit(`retry:${job.id}`, 5, 3600);
+  const failed = (await must(serviceDb().from("tasks").select("id").eq("job_id", job.id).eq("status", "failed"))) as { id: string }[];
+  for (const t of failed) await must(serviceDb().rpc("retry_task", { p_task: t.id, p_actor: userId }));
+}
+
 export async function acceptWork(job: Job, userId: string, signed?: Signed): Promise<"paid" | "pending"> {
   const customer = await jobCustomer(job, userId);
   const r = await must(serviceDb().rpc("queue_accept", {

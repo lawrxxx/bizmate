@@ -38,7 +38,7 @@ export default async function Payments() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><h1 className="text-4xl">Payments</h1><TestnetLabel /></div>
-      <p className="mt-2 max-w-prose text-pencil">Every payment here is a real transaction on Stellar&apos;s test network. Test USDC can&apos;t be bought, sold or cashed out.</p>
+      <p className="mt-2 max-w-prose text-pencil">Every payment here is a transaction on Stellar testnet that you can look up. Test USDC has no cash value.</p>
       <div className="mt-7 grid items-start gap-5 lg:grid-cols-[1fr_1.2fr]">
         <div className="sheet"><dl className="grid divide-y divide-rule sm:grid-cols-2 sm:divide-x sm:divide-y-0">
           {[["Your balance", balance], ["In escrow for jobs", held]].map(([k, v]) => (
@@ -48,7 +48,7 @@ export default async function Payments() {
           {wallet && <p className="border-t border-rule px-5 py-3 text-[0.9375rem]">{wallet.smart ? "Your smart account" : "Your account"}: {wallet.ready ? <Address of={wallet.address} /> : "opens on testnet with your first payment"}{wallet.smart && wallet.ready && <span className="block text-pencil">Only your passkeys can sign for it.</span>}</p>}</div>
         <section className="sheet p-5">
           <h2 className="text-xl">Add test USDC</h2>
-          {!wallet ? <p className="mt-2 text-pencil">Payments are unavailable. Stellar isn&apos;t set up on this copy, or the test network didn&apos;t answer.</p> : (
+          {!wallet ? <p className="mt-2 text-pencil">Payments are unavailable right now. We couldn&apos;t reach Stellar testnet. Refresh the page to try again.</p> : (
             <>
               {testFloat() && <ActionForm action={topUp} className="mt-3 grid justify-items-start gap-2"><SubmitButton busy="Adding…">Add {formatMoney(TOP_UP)}</SubmitButton></ActionForm>}
               <details className={testFloat() ? "mt-4" : "mt-3"} open={!testFloat()}>

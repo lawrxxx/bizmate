@@ -6,7 +6,7 @@ import { isTestIssuer, isTestnetUrl } from "@/lib/testnet";
 const opt = z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().optional());
 const secretKey = z.string().regex(/^S[A-Z2-7]{55}$/, "must be a Stellar secret key (S...)");
 const address = z.string().regex(/^[GC][A-Z2-7]{55}$/, "must be a Stellar address");
-const testnetUrl = z.url().refine(isTestnetUrl, "must be a Stellar testnet address. This prototype does not run on the public network");
+const testnetUrl = z.url().refine(isTestnetUrl, "must be a Stellar testnet address. BizMate does not run on the public network");
 const testIssuer = address.refine(isTestIssuer, "is the issuer of real USDC. Use a testnet issuer");
 const contractId = z.string().regex(/^C[A-Z2-7]{55}$/, "must be a contract address (C...)");
 const withDefault = <T extends z.ZodType<string>>(s: T, d: string) => z.preprocess((v) => (v === "" || v === undefined ? d : v), s);

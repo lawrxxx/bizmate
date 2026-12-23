@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { ChainTx, Job, Task } from "@/lib/types";
 import { must, serviceDb } from "@/server/db";
 import { stellarEnv } from "@/server/env";
-import { acceptWork, ledgerFor, payForJob, reportProblem } from "@/server/jobs";
+import { acceptWork, ledgerFor, payForJob, reportProblem, retryFailedSteps } from "@/server/jobs";
 import { reconcileSpending } from "@/server/finance/spending";
 import { NETWORK_PASSPHRASE, arbiter, operator, rpcServer, spender, usdc } from "@/server/stellar/config";
 import { driveNext, getTxByKey, queueTx, settle } from "@/server/stellar/driver";
@@ -198,6 +198,22 @@ describe("when things break half way", () => {
     expect(await db().rpc("complete_task", { p_task: first!.id, p_worker: "w1", p_output: {} }).then((r) => r.data)).toBe(false);
     expect(await db().rpc("complete_task", { p_task: first!.id, p_worker: "w2", p_output: {} }).then((r) => r.data)).toBe(true);
     expect((await claim("w4"))!.kind).toBe("handover");
+  });
+});
+
+describe("a step that keeps failing", () => {
+  it("can be tried again by the customer, without redoing finished work or touching the payment", async () => {
+    const job = await paid();
+    const step = async () => ((await must(db().from("tasks").select("id,status,attempts").eq("job_id", job.id).eq("agent", "research_analyst").single())) as Task);
+    const { id } = await step();
+    await must(db().from("tasks").update({ status: "running", attempts: 4, worker: "w" }).eq("id", id).select("id"));
+    expect(await must(db().rpc("fail_task", { p_task: id, p_worker: "w", p_error: "model did not answer", p_retry: true }))).toBe(true);
+    expect((await getJob(job.id)).needs_help).toBe(true);
+    await retryFailedSteps(await getJob(job.id), c.userId);
+    expect(await step()).toMatchObject({ status: "ready", attempts: 0 });
+    expect((await getJob(job.id)).needs_help).toBe(false);
+    expect(await readJob(job.id)).toMatchObject({ status: "Funded", amount: PRICE, spent: 0n });
+    await expect(retryFailedSteps(await deliver(job), c.userId)).rejects.toThrow(/moved on/);
   });
 });
 

@@ -77,7 +77,7 @@ People sign up with a name and a passkey. There is no email, password, seed phra
 
 `EMAIL_SIGN_IN=on` adds email and password sign-in, and recovery by email. It needs a real email sender. People who signed up with email and password keep that, their jobs and their balance. Without a passkey, money needs the password again. In settings they can add a passkey, move their balance over, and turn the password off.
 
-If the four passkey variables are missing and email is off, sign-in pages say so and point to `/demo`.
+If the four passkey variables are missing and email is off, sign-in pages say that accounts aren't available.
 
 ## Escrow contract (`contracts/escrow`)
 

@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { type Page, expect, test } from "@playwright/test";
 import JSZip from "jszip";
 import { readFileSync } from "node:fs";
-import { SAMPLE_REQUEST } from "../../src/lib/sample";
+import { RESTAURANT } from "../support/restaurant";
 import { device } from "./device";
 
 process.loadEnvFile(".env.local");
@@ -21,7 +21,7 @@ async function signUp(page: Page, name: string, email: string, start = "/signup"
   await form.getByLabel("Email").fill(email);
   await form.getByLabel("Password").fill("a-long-password");
   await form.getByRole("button", { name: "Create account with email" }).click();
-  await expect(page.getByRole("heading", { name: "Pick a business for the demo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
 }
 /** Customers sign up with a passkey, through a virtual device that really signs. */
 async function joinWithPasskey(page: Page, name: string, start = "/signup") {
@@ -29,7 +29,7 @@ async function joinWithPasskey(page: Page, name: string, start = "/signup") {
   await page.goto(start);
   await page.getByLabel("Your name").first().fill(name);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Pick a business for the demo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
   return d;
 }
 /** With PASSKEY_ONLY=1 the app runs without email, so staff use a passkey too. */
@@ -49,13 +49,12 @@ async function everyLinkIsTestnet(page: Page) {
   for (const l of links) expect(l).toMatch(/^https:\/\/stellar\.expert\/explorer\/testnet\/(tx|contract|account)\//);
   expect(await page.locator("body").innerText()).not.toMatch(/\$\d/);
 }
-async function describeBusiness(page: Page, name: string) {
-  await page.getByText("Describe your own business instead").click();
+async function describeBusiness(page: Page, name: string, about = "We bake sourdough, rolls and buns by hand every morning.") {
   await page.getByLabel("Business name").fill(name);
   await page.getByLabel("Type of business").fill("Restaurant");
-  await page.getByLabel("What do you do?").fill("We bake sourdough, rolls and buns by hand every morning.");
-  await page.getByLabel("Where are you based?").fill("Leith, Edinburgh");
-  await page.getByLabel("Email for your customers").fill("hello@fennelrow.example");
+  await page.getByLabel("What do you do?").fill(about);
+  await page.getByLabel("Where are you based?").fill(RESTAURANT.location);
+  await page.getByLabel("Email for your customers").fill(RESTAURANT.email);
   await page.getByRole("button", { name: "Save and continue" }).click();
 }
 
@@ -86,12 +85,12 @@ test("staff approve an outside page-check service", async ({ page }) => {
 test("a customer gets a website, from first idea to final payment", async ({ page, browser }) => {
   await page.goto("/");
   await shot(page, "01-landing");
-  await page.getByLabel("What do you need done?").fill(SAMPLE_REQUEST);
+  await page.getByLabel("What do you need done?").fill(RESTAURANT.request);
   await page.getByRole("button", { name: "Get a proposal" }).click();
   await shot(page, "02-signup");
   await joinWithPasskey(page, "Ada Alder", page.url());
   await shot(page, "02b-business");
-  await page.getByRole("button", { name: "Use the sample business" }).click();
+  await describeBusiness(page, RESTAURANT.name, RESTAURANT.description);
 
   // What they wrote before signing up is still there.
   await expect(page.getByLabel("What do you need done?")).toHaveValue(/opening a restaurant/);
@@ -130,7 +129,7 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   expect(spend).toHaveLength(1);
   expect(spend![0]).toMatchObject({ status: "paid", amount: 500_000, decided_by: "cfo", agent: "web_developer" });
   expect(spend![0].checks.every((c: { passed: boolean }) => c.passed)).toBe(true);
-  await expect(page.getByText("Outside service paid")).toBeVisible();
+  await expect(page.getByText("x402 service paid")).toBeVisible();
   // The customer sees the decision, and what the contract itself holds.
   await expect(page.getByRole("heading", { name: "Agent spending" })).toBeVisible();
   await expect(page.getByText("11 of 11 rules passed")).toBeVisible();
