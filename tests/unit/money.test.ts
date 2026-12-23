@@ -13,10 +13,10 @@ describe("money", () => {
     expect(() => parseUsdc(s)).toThrow();
   });
   it("formats for people", () => {
-    expect(formatMoney(150_000_000n)).toBe("$15.00");
-    expect(formatMoney(500_000)).toBe("$0.05");
-    expect(formatMoney(12_345_000_001n)).toBe("$1,234.5000001");
-    expect(formatMoney(-5_000_000n)).toBe("−$0.50");
+    expect(formatMoney(150_000_000n)).toBe("15.00 test USDC");
+    expect(formatMoney(500_000)).toBe("0.05 test USDC");
+    expect(formatMoney(12_345_000_001n)).toBe("1,234.5000001 test USDC");
+    expect(formatMoney(-5_000_000n)).toBe("−0.50 test USDC");
   });
 });
 

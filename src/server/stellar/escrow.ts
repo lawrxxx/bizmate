@@ -6,7 +6,7 @@ import {
 import type { ChainTx, Passkey } from "@/lib/types";
 import { maybe, must, serviceDb } from "../db";
 import { passkeyEnv, stellarEnv } from "../env";
-import { NETWORK_PASSPHRASE, arbiter, guardian, operator, rpcServer, spender, sponsor, testFloat, usdc, usdcContract } from "./config";
+import { NETWORK_PASSPHRASE, assertTestnet, arbiter, guardian, operator, rpcServer, spender, sponsor, testFloat, usdc, usdcContract } from "./config";
 import {
   type Call, acceptCall, accountAddress, addPasskeyCall, callOp, controls, createAccountOp, disputeCall, fundCall, isSmart, removePasskeyCall, signerVal, unsignedApproval,
 } from "./smart-account";
@@ -59,7 +59,7 @@ async function plan(row: ChainTx): Promise<{ signer: Keypair; op: xdr.Operation 
   switch (row.kind) {
     case "top_up": {
       const float = testFloat();
-      if (!float) throw new PermanentError("No test-money account is set up");
+      if (!float) throw new PermanentError("No test USDC float is set up");
       if (isSmart(need(p.to, "a destination"))) return { signer: float, op: transfer(float.publicKey(), p.to!) };
       const { toDecimalString } = await import("@/lib/money");
       return {
@@ -134,6 +134,7 @@ export interface SignedTx { hash: string; xdr: string; expiresAt: Date }
 
 export async function buildAndSign(row: ChainTx): Promise<SignedTx> {
   const { signer, op } = await plan(row);
+  await assertTestnet();
   if (signer.publicKey() !== row.source) throw new PermanentError("Signer does not match the queued transaction");
   const server = rpcServer();
   const account = await server.getAccount(signer.publicKey());
@@ -154,6 +155,7 @@ export async function buildAndSign(row: ChainTx): Promise<SignedTx> {
 
 /** Tries a signed approval against the network without sending it. Null when it would go through. */
 export async function rehearse(call: Call, auth: string): Promise<string | null> {
+  await assertTestnet();
   const server = rpcServer();
   const tx = new TransactionBuilder(await server.getAccount(sponsor().publicKey()), { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(callOp(call, auth)).setTimeout(30).build();
@@ -180,6 +182,7 @@ export interface OnChainJob {
 const view = (method: string, ...args: xdr.ScVal[]) => viewContract(stellarEnv.read().ESCROW_CONTRACT_ID, method, ...args);
 
 export async function viewContract(contract: string, method: string, ...args: xdr.ScVal[]): Promise<unknown> {
+  await assertTestnet();
   const source = new Account(operator().publicKey(), "0");
   const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
     .addOperation(new Contract(contract).call(method, ...args)).setTimeout(30).build();

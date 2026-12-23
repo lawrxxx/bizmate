@@ -2,10 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { formatMoney } from "@/lib/money";
 import { SERVICE_IDS, type Service } from "@/lib/services";
 import { requireBusiness } from "@/server/auth";
 import { maybe, must, serviceDb, userDb } from "@/server/db";
-import { UserError, addTestMoney, limit, requestChanges } from "@/server/jobs";
+import { TOP_UP, UserError, addTestMoney, limit, requestChanges } from "@/server/jobs";
 import { ownJob } from "@/server/passkeys/approvals";
 import { checkUploads, storeUploads } from "@/server/upload";
 import { wakeWorker } from "@/server/worker";
@@ -56,7 +57,7 @@ export async function topUp(_: ActionState, f: FormData): Promise<ActionState> {
     const job = f.get("job") ? (await theJob(f)).job : undefined;
     const r = await addTestMoney(business.id, user.id, job);
     revalidatePath("/app", "layout");
-    return { ok: true, message: r === "paid" ? "Added $20.00 of test money." : "Your test money is on its way." };
+    return { ok: true, message: r === "paid" ? `Added ${formatMoney(TOP_UP)}.` : "Your test USDC is on its way." };
   });
 }
 

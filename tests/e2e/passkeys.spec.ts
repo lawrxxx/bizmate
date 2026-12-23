@@ -19,6 +19,7 @@ async function join(page: Page, name: string) {
   await page.goto("/signup");
   await page.getByLabel("Your name").first().fill(name);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await page.getByText("Describe your own business instead").click();
   await page.getByLabel("Business name").fill(`${name} Ltd`);
   await page.getByLabel("Type of business").fill("Bakery");
   await page.getByLabel("What do you do?").fill("We bake sourdough, rolls and buns by hand every morning.");
@@ -89,7 +90,7 @@ test("browsers without passkeys are told, and email still works", async ({ brows
   await form.getByLabel("Email").fill(`olga-${run}@test.local`);
   await form.getByLabel("Password").fill("a-long-password");
   await form.getByRole("button", { name: "Create account with email" }).click();
-  await expect(old.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
+  await expect(old.getByRole("heading", { name: "Pick a business for the demo" })).toBeVisible();
 
   const inApp = await (await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Instagram 300.0" })).newPage();
   await inApp.goto("/login");

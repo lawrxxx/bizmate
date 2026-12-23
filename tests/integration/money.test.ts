@@ -56,7 +56,7 @@ describe("one job from payment to settlement", () => {
   it("refuses payment when the balance is too low, and charges nothing", async () => {
     const poor = await newCustomer("poor");
     const job = await acceptedJob(poor);
-    await expect(payForJob(job, poor.userId)).rejects.toThrow(/Add test money/);
+    await expect(payForJob(job, poor.userId)).rejects.toThrow(/Add test USDC/);
     expect(await getTxByKey(`job:${job.id}:fund`)).toBeNull();
   });
 });

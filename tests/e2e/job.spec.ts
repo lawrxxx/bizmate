@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { type Page, expect, test } from "@playwright/test";
 import JSZip from "jszip";
 import { readFileSync } from "node:fs";
+import { SAMPLE_REQUEST } from "../../src/lib/sample";
 import { device } from "./device";
 
 process.loadEnvFile(".env.local");
@@ -20,7 +21,7 @@ async function signUp(page: Page, name: string, email: string, start = "/signup"
   await form.getByLabel("Email").fill(email);
   await form.getByLabel("Password").fill("a-long-password");
   await form.getByRole("button", { name: "Create account with email" }).click();
-  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pick a business for the demo" })).toBeVisible();
 }
 /** Customers sign up with a passkey, through a virtual device that really signs. */
 async function joinWithPasskey(page: Page, name: string, start = "/signup") {
@@ -28,7 +29,7 @@ async function joinWithPasskey(page: Page, name: string, start = "/signup") {
   await page.goto(start);
   await page.getByLabel("Your name").first().fill(name);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pick a business for the demo" })).toBeVisible();
   return d;
 }
 /** With PASSKEY_ONLY=1 the app runs without email, so staff use a passkey too. */
@@ -41,12 +42,20 @@ async function sign(page: Page, open: string, confirm: string) {
   await page.getByRole("button", { name: open, exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: confirm }).click();
 }
+/** No page may point at another network or show a dollar sign. */
+async function everyLinkIsTestnet(page: Page) {
+  const links = await page.locator('a[href*="stellar.expert"]').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
+  expect(links.length).toBeGreaterThan(0);
+  for (const l of links) expect(l).toMatch(/^https:\/\/stellar\.expert\/explorer\/testnet\/(tx|contract|account)\//);
+  expect(await page.locator("body").innerText()).not.toMatch(/\$\d/);
+}
 async function describeBusiness(page: Page, name: string) {
+  await page.getByText("Describe your own business instead").click();
   await page.getByLabel("Business name").fill(name);
   await page.getByLabel("Type of business").fill("Bakery");
   await page.getByLabel("What do you do?").fill("We bake sourdough, rolls and buns by hand every morning.");
   await page.getByLabel("Where are you based?").fill("Leith, Edinburgh");
-  await page.getByLabel("Email for your customers").fill("hello@alder.test");
+  await page.getByLabel("Email for your customers").fill("hello@alderbakery.example");
   await page.getByRole("button", { name: "Save and continue" }).click();
 }
 
@@ -77,11 +86,12 @@ test("staff approve an outside page-check service", async ({ page }) => {
 test("a customer gets a website, from first idea to final payment", async ({ page, browser }) => {
   await page.goto("/");
   await shot(page, "01-landing");
-  await page.getByLabel("What do you need done?").fill("We need a website for our bakery that shows what we bake and how to find us.");
+  await page.getByLabel("What do you need done?").fill(SAMPLE_REQUEST);
   await page.getByRole("button", { name: "Get a proposal" }).click();
   await shot(page, "02-signup");
   await joinWithPasskey(page, "Ada Alder", page.url());
-  await describeBusiness(page, "Alder Bakery");
+  await shot(page, "02b-business");
+  await page.getByRole("button", { name: "Use the sample business" }).click();
 
   // What they wrote before signing up is still there.
   await expect(page.getByLabel("What do you need done?")).toHaveValue(/website for our bakery/);
@@ -92,16 +102,16 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   await expect(page.getByRole("heading", { name: "Your proposal is ready" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Website for Alder Bakery" })).toBeVisible();
   await shot(page, "04-proposal");
-  await page.getByRole("button", { name: "Go ahead for $15.00" }).click();
+  await page.getByRole("button", { name: "Go ahead for 15.00 test USDC" }).click();
 
-  await expect(page.getByRole("heading", { name: "Pay $15.00 to start" })).toBeVisible();
-  await page.getByRole("button", { name: "Add $20.00 of test money" }).click();
-  await expect(page.getByText("Your balance: $20.00")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pay 15.00 test USDC to start" })).toBeVisible();
+  await page.getByRole("button", { name: "Add 20.00 test USDC" }).click();
+  await expect(page.getByText("Your balance: 20.00 test USDC")).toBeVisible();
   await shot(page, "05-payment");
-  await page.getByRole("button", { name: "Pay $15.00" }).click();
+  await page.getByRole("button", { name: "Pay 15.00 test USDC" }).click();
   await expect(page.getByRole("dialog")).toContainText("Website for Alder Bakery");
   await shot(page, "05b-approve");
-  await page.getByRole("button", { name: "Approve $15.00" }).click();
+  await page.getByRole("button", { name: "Approve 15.00 test USDC" }).click();
   await expect(page.getByRole("heading", { name: "The work" })).toBeVisible();
   await expect(page.getByText("Working on it").first()).toBeVisible();
   await shot(page, "06-working");
@@ -121,6 +131,12 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   expect(spend![0]).toMatchObject({ status: "paid", amount: 500_000, decided_by: "cfo", agent: "web_developer" });
   expect(spend![0].checks.every((c: { passed: boolean }) => c.passed)).toBe(true);
   await expect(page.getByText("Outside service paid")).toBeVisible();
+  // The customer sees the decision, and what the contract itself holds.
+  await expect(page.getByRole("heading", { name: "Agent spending" })).toBeVisible();
+  await expect(page.getByText("11 of 11 rules passed")).toBeVisible();
+  await expect(page.getByText("Work delivered", { exact: true })).toBeVisible();
+  await expect(page.getByText("14.95 test USDC", { exact: true })).toBeVisible();
+  await everyLinkIsTestnet(page);
 
   // The website opens, sealed off from the app.
   const site = page.frameLocator('iframe[title="Preview of your website"]');
@@ -161,13 +177,14 @@ test("a customer gets a website, from first idea to final payment", async ({ pag
   await sign(page, "Accept the work", "Accept and release");
   await expect(page.getByText("You accepted the work. This job is complete.")).toBeVisible();
   await expect(page.getByText("Work accepted, payment released")).toBeVisible();
+  await expect(page.getByText("Settled", { exact: true })).toBeVisible();
   const { data: ledger } = await db.from("ledger_entries").select("account,amount").eq("job_id", jobId);
   const total = (a: string) => ledger!.filter((l) => l.account === a).reduce((n, l) => n + l.amount, 0);
   expect({ customer: total("customer"), escrow: total("escrow"), agent: total("agent_spending"), vendor: total("vendor"), treasury: total("treasury") })
     .toEqual({ customer: -150_000_000, escrow: 0, agent: 0, vendor: 500_000, treasury: 149_500_000 });
   await shot(page, "10-complete");
   await page.goto("/app"); await shot(page, "11-dashboard");
-  await page.goto("/app/payments"); await expect(page.getByText("$5.00")).toBeVisible(); await shot(page, "12-payments");
+  await page.goto("/app/payments"); await expect(page.getByText("5.00 test USDC", { exact: true })).toBeVisible(); await everyLinkIsTestnet(page); await shot(page, "12-payments");
   await page.goto("/app/settings"); await shot(page, "13-settings");
 
   const staff = await (await browser.newContext({ storageState: "test-results/staff.json" })).newPage();
@@ -184,14 +201,14 @@ test("a problem is reported and staff split the money", async ({ page, browser }
   await page.getByLabel("What do you need done?").fill("Please research bakeries around us and what people look for.");
   await page.getByRole("checkbox", { name: /^Market research/ }).check();
   await page.getByRole("button", { name: "Get a proposal" }).click();
-  await page.getByRole("button", { name: "Go ahead for $3.00" }).click();
-  await page.getByRole("button", { name: "Add $20.00 of test money" }).click();
-  await sign(page, "Pay $3.00", "Approve $3.00");
+  await page.getByRole("button", { name: "Go ahead for 3.00 test USDC" }).click();
+  await page.getByRole("button", { name: "Add 20.00 test USDC" }).click();
+  await sign(page, "Pay 3.00 test USDC", "Approve 3.00 test USDC");
   await expect(page.getByRole("heading", { name: "Take a look and tell us" })).toBeVisible();
   await page.getByRole("button", { name: "Report a problem" }).click();
   await page.getByLabel("What went wrong?").fill("The report misses the two bakeries on our street.");
   await page.getByRole("button", { name: "Stop and report" }).click();
-  await expect(page.getByText("your money stays on hold while we look into it")).toBeVisible();
+  await expect(page.getByText("the test USDC stays in escrow until it is decided")).toBeVisible();
   await shot(page, "17-disputed");
 
   const staff = await (await browser.newContext({ storageState: "test-results/staff.json" })).newPage();
@@ -211,7 +228,7 @@ test("a problem is reported and staff split the money", async ({ page, browser }
   await staffProof(staff);
   await staff.getByRole("button", { name: "Decide and pay out" }).click();
   await expect(staff.getByText("Complete", { exact: true })).toBeVisible();
-  await expect(page.getByText("You get back $1.50.")).toBeVisible();
+  await expect(page.getByText("You get back 1.50 test USDC.")).toBeVisible();
   await page.goto("/app/payments");
-  await expect(page.getByText("$18.50")).toBeVisible();
+  await expect(page.getByText("18.50 test USDC")).toBeVisible();
 });

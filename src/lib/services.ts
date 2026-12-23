@@ -3,8 +3,8 @@ import { parseUsdc } from "./money";
 
 /**
  * What BizMate sells and what it costs. Prices are set here, never by a model.
- * They are kept small because this version runs on test money, and the free
- * test-money tap gives out 20 dollars at a time.
+ * They are sample prices for the demo, kept small because the testnet faucet
+ * gives out 20 test USDC at a time.
  */
 export const SERVICES = {
   research: {

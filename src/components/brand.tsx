@@ -22,7 +22,7 @@ export function Logo({ href = "/", invert }: { href?: string; invert?: boolean }
 export function TestStrip() {
   return (
     <p className="bg-ink px-4 py-2 text-center text-sm text-white">
-      This is a test version. It runs on test money, so nothing here costs you anything.
+      Prototype on Stellar testnet. Payments use test USDC, which has no real value. <Link href="/demo" className="whitespace-nowrap underline underline-offset-3 hover:decoration-2">How the demo works</Link>
     </p>
   );
 }

@@ -8,7 +8,7 @@ import { NotOpenYet } from "@/components/not-open-yet";
 import { FirstPasskey } from "@/components/passkey/sign-up";
 import { appOrigin, emailOn, passkeysReady } from "@/server/env";
 
-export const metadata: Metadata = { title: "Create an account" };
+export const metadata: Metadata = { title: "Create a demo account" };
 export default async function SignUp({ searchParams }: { searchParams: Promise<{ request?: string }> }) {
   const { request } = await searchParams;
   await cookies(); // always rendered per visit
@@ -23,11 +23,11 @@ export default async function SignUp({ searchParams }: { searchParams: Promise<{
   );
   return (
     <>
-      <h1 className="text-3xl">Create an account</h1>
+      <h1 className="text-3xl">Create a demo account</h1>
       {request && <><DraftKeeper value={request.slice(0, 1500)} /><p className="mt-3 text-pencil">We&apos;ve kept what you wrote. You can send it once you&apos;re in.</p></>}
       {passkeys ? (
         <>
-          <p className="mt-3">There&apos;s no password to think up. You sign in the way you unlock this device, and approve payments the same way.</p>
+          <p className="mt-3">There&apos;s no password or wallet to set up. You sign in the way you unlock this device, and your passkey controls a new smart account on Stellar testnet. Any name will do.</p>
           <div className="mt-7"><FirstPasskey origin={appOrigin()} mode="signup" email={email} /></div>
           {email && <details className="mt-7 border-t border-rule pt-5"><summary className="link w-fit">Use email and password instead</summary>{byEmail}</details>}
         </>

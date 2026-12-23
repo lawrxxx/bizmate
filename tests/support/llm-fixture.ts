@@ -43,7 +43,7 @@ const page = (head: string, broken: boolean) => `<!doctype html>
 <main id="top"><div class="hero"><div><h1>${head}</h1><p>${copy.subheadline}</p><a class="button" href="#contact">${copy.main_button}</a></div><img src="${broken ? "bread-photo.jpg" : "illustration.svg"}" alt="${design.illustration_alt}"></div>
 <section id="bread"><h2>What we bake</h2><p>${copy.sections[0]!.body}</p><dl>${copy.sections[0]!.points.map((p) => `<div><dt>${p.title}</dt><dd>${p.text}</dd></div>`).join("")}</dl></section>
 <section id="story"><h2>${copy.sections[1]!.heading}</h2><p>${copy.sections[1]!.body}</p></section><section id="orders"><h2>${copy.sections[2]!.heading}</h2><p>${copy.sections[2]!.body}</p></section>
-<section id="contact"><h2>${copy.closing.heading}</h2><p>${copy.closing.text}</p><p><a href="mailto:hello@alder.test">hello@alder.test</a></p></section></main>
+<section id="contact"><h2>${copy.closing.heading}</h2><p>${copy.closing.text}</p><p><a href="mailto:hello@alderbakery.example">hello@alderbakery.example</a></p></section></main>
 <footer><p>Alder Bakery, Leith</p></footer></body></html>`;
 const site = (head: string, broken = false) => `=== FILE index.html ===\n${page(head, broken)}\n=== FILE styles.css ===\n${css}\n`;
 

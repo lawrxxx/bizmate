@@ -26,6 +26,7 @@ test("everything works with a passkey, and nothing asks for an email", async ({ 
   await page.goto("/signup");
   await page.getByLabel("Your name").fill("Noor");
   await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await page.getByText("Describe your own business instead").click();
   await page.getByLabel("Business name").fill("Noor Ltd");
   await page.getByLabel("Type of business").fill("Bakery");
   await page.getByLabel("What do you do?").fill("We bake sourdough, rolls and buns by hand every morning.");
@@ -43,8 +44,8 @@ test("everything works with a passkey, and nothing asks for an email", async ({ 
   await expect(page.getByText("Passkey added. You can sign in with it now.")).toBeVisible();
 
   await page.goto("/app/payments");
-  await page.getByRole("button", { name: /^Add \$/ }).click();
-  await expect(page.getByText("$20.00").first()).toBeVisible();
+  await page.getByRole("button", { name: /^Add 20/ }).click();
+  await expect(page.getByText("20.00 test USDC").first()).toBeVisible();
 
   const other = await (await browser.newContext()).newPage();
   await sync(d, await device(other));

@@ -6,7 +6,7 @@ import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import type { Passkey } from "@/lib/types";
 import { compactSignature, fromB64, point } from "../passkeys/webauthn";
 import { passkeyEnv, stellarEnv } from "../env";
-import { NETWORK_PASSPHRASE, rpcServer, sponsor, usdcContract } from "./config";
+import { NETWORK_PASSPHRASE, assertTestnet, rpcServer, sponsor, usdcContract } from "./config";
 import { chainJobId, viewContract } from "./escrow";
 
 /**
@@ -97,6 +97,7 @@ function withSignature(e: xdr.SorobanAuthorizationEntry, signature: xdr.ScVal) {
 
 /** An approval waiting for a signature. The nonce makes it good for one use on the network. */
 async function unsigned(account: string, call: Call) {
+  await assertTestnet();
   const { sequence } = await rpcServer().getLatestLedger();
   return new xdr.SorobanAuthorizationEntry({
     credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({

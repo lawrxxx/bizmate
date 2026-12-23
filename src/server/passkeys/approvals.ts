@@ -138,16 +138,16 @@ async function carryOut(ask: Ask, data: Stored, by: { user: { id: string; email?
       if (ask.kind === "pay") {
         const r = await payForJob(job, user.id, signed);
         wakeWorker(2);
-        return { job: job.id, message: r === "paid" ? "Payment received. We've started." : "Your payment is on its way. This page updates by itself." };
+        return { job: job.id, message: r === "paid" ? "Confirmed on testnet. The agents have started." : "Your payment is pending on testnet. This page updates by itself." };
       }
       if (signed) await mustWork(callFor(ask, job, signed.customer), signed.auth);
       if (ask.kind === "accept") {
         const r = await acceptWork(job, user.id, signed);
         if (r === "pending") wakeWorker();
-        return { job: job.id, message: r === "paid" ? "Thank you. This job is complete." : "Got it. We're finishing the payment now." };
+        return { job: job.id, message: r === "paid" ? "Thank you. This job is complete." : "Got it. The payout is pending on testnet." };
       }
       await reportProblem(job, user.id, ask.reason, signed);
-      return { job: job.id, message: "We've paused the job and will look into it." };
+      return { job: job.id, message: "The job is paused and the test USDC stays in escrow." };
     }
     case "move": {
       const { business } = await requireBusiness();

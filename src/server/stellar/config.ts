@@ -35,5 +35,3 @@ export function testFloat() {
   const s = stellarEnv.read().TEST_FLOAT_SECRET_KEY;
   return s ? Keypair.fromSecret(s) : null;
 }
-
-export const explorerTx = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;

@@ -6,7 +6,7 @@ import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme } from "@x402/stellar/exact/facilitator";
 import { parseUsdc } from "@/lib/money";
 import { stellarEnv, x402Env } from "../env";
-import { X402_NETWORK, usdcContract } from "../stellar/config";
+import { X402_NETWORK, assertTestnet, usdcContract } from "../stellar/config";
 
 interface Facilitator {
   verify(p: PaymentPayload, r: PaymentRequirements): Promise<VerifyResponse>;
@@ -42,6 +42,7 @@ export async function charge(req: Request, description: string, work: () => unkn
   if (!header) return required("Payment required");
   let payload: PaymentPayload;
   try { payload = decodePaymentSignatureHeader(header); } catch { return required("Unreadable payment"); }
+  await assertTestnet();
   const f = facilitator();
   const check = await f.verify(payload, price);
   if (!check.isValid) return required(check.invalidReason ?? "Payment not valid");

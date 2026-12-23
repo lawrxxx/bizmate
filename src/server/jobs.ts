@@ -49,7 +49,7 @@ export async function limit(key: string, max: number, seconds: number) {
 export async function payForJob(job: Job, userId: string, signed?: Signed): Promise<"paid" | "pending"> {
   if (job.funded_at) return "paid";
   if (job.status !== "awaiting_payment") throw new UserError("This job isn't waiting for a payment.");
-  if (!canTakeWork()) throw new UserError("We can't start new work right now, so we haven't taken a payment. Please try again later.");
+  if (!canTakeWork()) throw new UserError("New work can't start right now, so no payment was made. Please try again later.");
   const customer = await jobCustomer(job, userId);
   const approval = signedParams(customer, signed);
   await (isSmart(customer) ? openAccount(userId) : ensureWallet(job.business_id));
@@ -78,19 +78,19 @@ export async function payForJob(job: Job, userId: string, signed?: Signed): Prom
 
 export async function checkBalance(address: string, price: number) {
   const balance = await usdcBalance(address);
-  if (balance < BigInt(price)) throw new UserError(`Your balance is ${formatMoney(balance)} and this job costs ${formatMoney(price)}. Add test money first.`);
+  if (balance < BigInt(price)) throw new UserError(`Your balance is ${formatMoney(balance)} and this job costs ${formatMoney(price)}. Add test USDC first.`);
 }
 
 export function outcome(tx: ChainTx): "paid" | "pending" {
   if (tx.status === "failed") {
     throw new UserError(tx.error === "InsufficientBalance"
-      ? "There isn't enough in your balance. Add test money and try again."
-      : "The payment didn't go through and no money was taken. Please try again.");
+      ? "There isn't enough in your balance. Add test USDC and try again."
+      : "The testnet payment didn't go through and nothing was taken. Please try again.");
   }
   return tx.status === "confirmed" ? "paid" : "pending";
 }
 
-export const TOP_UP = 200_000_000n; // $20
+export const TOP_UP = 200_000_000n; // 20 test USDC
 
 /** Finishes opening a passkey account if that hasn't happened yet. */
 export async function openAccount(userId: string): Promise<string> {
@@ -108,16 +108,16 @@ export async function openAccount(userId: string): Promise<string> {
 
 export async function addTestMoney(businessId: string, userId: string, job?: Job): Promise<"paid" | "pending"> {
   const float = testFloat();
-  if (!float) throw new UserError("Instant test money isn't switched on. Use the free test-money tap instead.");
+  if (!float) throw new UserError("Instant test USDC isn't switched on. Use the public faucet instead.");
   const payer = await payerFor(businessId, userId);
   // A job already registered to the older balance can only be paid from there.
   const address = job?.status === "awaiting_payment" ? await jobCustomer(job, userId) : payer.address;
   if (address === payer.address && !payer.ready) await openAccount(userId);
-  if ((await usdcBalance(address)) >= TOP_UP) throw new UserError("You already have enough test money for any job.");
+  if ((await usdcBalance(address)) >= TOP_UP) throw new UserError("You already have enough test USDC for any job.");
   // The hour is part of the key: two clicks give one top-up.
   const key = `wallet:${address}:topup:${Math.floor(Date.now() / 3600_000)}`;
   const before = await getTxByKey(key);
-  if (before?.status === "confirmed") throw new UserError("You can add test money once an hour.");
+  if (before?.status === "confirmed") throw new UserError("You can add test USDC once an hour.");
   if (before?.status === "failed") await requeueFailed(before.id, userId);
   await queueTx({
     key, kind: "top_up", source: float.publicKey(), businessId, amount: TOP_UP, params: { to: address },

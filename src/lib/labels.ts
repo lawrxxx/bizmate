@@ -1,37 +1,37 @@
-import type { AgentKind, JobStatus, TxKind } from "./types";
+import type { AgentKind, JobStatus, SpendStatus, TxKind, TxStatus } from "./types";
 
-/** Customer-facing names. Customers see people's roles, never system terms. */
+/** What each agent is called on screen. */
 export const AGENT_LABEL: Record<AgentKind, string> = {
-  coordinator: "Project lead",
-  research_analyst: "Research",
-  content_strategist: "Writing",
-  graphic_designer: "Design",
-  web_developer: "Web build",
+  coordinator: "Coordinator agent",
+  research_analyst: "Research agent",
+  content_strategist: "Writing agent",
+  graphic_designer: "Design agent",
+  web_developer: "Web agent",
 };
 
 export const JOB_STATUS: Record<JobStatus, { label: string; tone: "blue" | "yellow" | "green" | "red" | "grey"; next: string }> = {
   planning: { label: "Preparing proposal", tone: "grey", next: "We're writing your proposal. It usually takes a minute or two." },
   proposed: { label: "Proposal ready", tone: "yellow", next: "Read the proposal and decide if you'd like to go ahead." },
-  declined: { label: "Declined", tone: "grey", next: "You turned this proposal down. Nothing was charged." },
-  awaiting_payment: { label: "Waiting for payment", tone: "yellow", next: "Pay to start the work. We hold the money until you accept the result." },
+  declined: { label: "Declined", tone: "grey", next: "You turned this proposal down. Nothing was paid." },
+  awaiting_payment: { label: "Waiting for payment", tone: "yellow", next: "Pay in test USDC to start the work. The escrow holds it until you accept the result." },
   in_progress: { label: "In progress", tone: "blue", next: "You can close this page and come back. The work carries on." },
   review: { label: "Ready for review", tone: "yellow", next: "Look through the files, then accept the work or ask for changes." },
-  disputed: { label: "On hold", tone: "red", next: "Your money stays on hold while we look into the problem you reported." },
+  disputed: { label: "On hold", tone: "red", next: "The test USDC stays locked in the escrow until the problem you reported is decided." },
   completed: { label: "Complete", tone: "green", next: "This job is finished. Your files stay here for whenever you need them." },
-  refunded: { label: "Refunded", tone: "grey", next: "Your money is back in your balance." },
+  refunded: { label: "Refunded", tone: "grey", next: "The test USDC is back in your balance." },
   cancelled: { label: "Cancelled", tone: "grey", next: "This job was cancelled." },
 };
 
 export const TX_LABEL: Record<TxKind, string> = {
-  top_up: "Test money added",
-  create_job: "Job registered",
-  fund: "Payment held for job",
-  spend: "Set aside for an outside service",
+  top_up: "Test USDC added",
+  create_job: "Job registered with the escrow",
+  fund: "Payment held in escrow",
+  spend: "Released for an agent to spend",
   service_payment: "Outside service paid",
   return_payment: "Outside service money returned",
   deliver: "Work marked as delivered",
   accept: "Work accepted, payment released",
-  dispute: "Money put on hold",
+  dispute: "Escrow put on hold",
   resolve: "Decision paid out",
   refund: "Refund",
   create_account: "Account opened",
@@ -41,4 +41,20 @@ export const TX_LABEL: Record<TxKind, string> = {
   cancel_recovery: "Account recovery stopped",
   finish_recovery: "Account recovered",
   move_balance: "Earlier balance moved",
+};
+
+/** Nothing is called done until the network has confirmed it. */
+export const TX_STATE: Record<TxStatus, string> = {
+  queued: "Waiting to be sent", submitted: "Pending on testnet", confirmed: "Confirmed", failed: "Failed",
+};
+
+export const SPEND_STATUS: Record<SpendStatus, string> = {
+  requested: "Being reviewed", denied: "Refused", needs_review: "Held for a person to review", approved: "Approved, waiting for the escrow",
+  released: "Approved, payment pending", paid: "Approved and paid on testnet", returning: "Not used, going back to the job", returned: "Not used, returned to the job",
+};
+
+export const RULE_LABEL: Record<string, string> = {
+  job_is_paid_for: "Job is funded and open", agent_is_working: "Request comes from the running step", agent_may_buy: "Agent may buy from this service",
+  service_approved: "Service is approved", payee_matches: "Payee address matches", right_money: "Test USDC on Stellar testnet", amount_valid: "Amount is valid",
+  price_in_range: "Price is within the agreed range", payment_limit: "Within the limit per payment", job_budget: "Within the job's budget", request_rate: "Not too many requests",
 };

@@ -11,7 +11,8 @@ import { requireStaff } from "@/server/auth";
 import { must, serviceDb } from "@/server/db";
 import { stellarEnv, x402Env } from "@/server/env";
 import { ledgerFor } from "@/server/jobs";
-import { explorerTx, spender } from "@/server/stellar/config";
+import { explorerTx } from "@/lib/testnet";
+import { spender } from "@/server/stellar/config";
 import { usdcBalance } from "@/server/stellar/wallets";
 
 export const metadata: Metadata = { title: "Money, staff" };
@@ -34,11 +35,11 @@ export default async function Money() {
   const seller = x402Env.ready() ? x402Env.read() : null;
   return (
     <div className="grid gap-9">
-      <div><h1 className="text-3xl">Money</h1><p className="mt-1 text-pencil">Test USDC on Stellar testnet. The books and the network should always agree.</p></div>
+      <div><h1 className="text-3xl">Money</h1><p className="mt-1 text-pencil">Test USDC on Stellar testnet, with no real value. The books and the network should always agree.</p></div>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="In escrow, by our books" value={formatMoney(booksEscrow)} /><Stat label="In escrow, on the network" value={show(escrow)} alert={escrow !== null && escrow !== booksEscrow} />
         <Stat label="Out with agents, by our books" value={formatMoney(booksSpending)} /><Stat label="Spending account, on the network" value={show(spending)} alert={spending !== null && spending !== booksSpending} />
-        <Stat label="Earned" value={formatMoney(totals.treasury ?? 0n)} /><Stat label="Paid to outside services" value={formatMoney(totals.vendor ?? 0n)} />
+        <Stat label="Released to treasury" value={formatMoney(totals.treasury ?? 0n)} /><Stat label="Paid to outside services" value={formatMoney(totals.vendor ?? 0n)} />
         <Stat label="Payments on their way" value={txs.filter((t) => ["queued", "submitted"].includes(t.status)).length} /><Stat label="Failed payments" value={txs.filter((t) => t.status === "failed").length} alert={txs.some((t) => t.status === "failed")} />
       </dl>
       <section><h2 className="mb-3 text-xl">Spending requests</h2><Table empty="No agent has asked to buy anything yet." right={[2]} head={["When", "Agent", "Amount", "Status", "Decided by", "CFO's note", "Failed rules", "Job"]} rows={spends.map((s) => ({ key: s.id, cells: [formatTime(s.created_at), AGENT_LABEL[s.agent], formatMoney(s.amount), s.status, s.decided_by, <span key="n" className="block max-w-xs">{s.cfo_reason}</span>, s.checks.filter((c) => !c.passed).map((c) => c.rule).join(", ") || "None", <Link key="j" className="link" href={`/admin/jobs/${s.job_id}`}>Open job</Link>] }))} /></section>

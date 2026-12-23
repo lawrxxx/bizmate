@@ -6,7 +6,8 @@ import { SESSION_COOKIE } from "./server/session-cookie";
 export async function proxy(req: NextRequest) {
   let res = NextResponse.next({ request: req });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return res;
+  // A copy with no database has nothing behind these pages. The sign-in page says so.
+  if (!url || !key) return NextResponse.redirect(new URL("/login", req.url));
   const db = createServerClient(url, key, {
     cookieOptions: SESSION_COOKIE,
     cookies: {

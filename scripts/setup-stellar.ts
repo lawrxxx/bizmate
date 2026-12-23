@@ -8,6 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
+import { isTestIssuer, isTestnetUrl } from "../src/lib/testnet";
 import {
   Address, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, type xdr,
 } from "@stellar/stellar-sdk";
@@ -83,6 +84,7 @@ WEBAUTHN_VERIFIER_ID=${verifier}
 }
 
 async function main() {
+  if (![RPC, FRIENDBOT].every(isTestnetUrl) || !isTestIssuer(ISSUER)) throw new Error("This script only runs on Stellar testnet, with a testnet USDC issuer");
   if ((await server.getNetwork()).passphrase !== Networks.TESTNET) throw new Error("This script only runs on testnet");
   await passkeys();
   if (process.argv[2] === "passkeys") return;

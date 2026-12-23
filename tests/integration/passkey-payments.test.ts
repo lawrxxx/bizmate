@@ -19,7 +19,7 @@ describe("paying", () => {
 
   it("takes a signed payment into the job's escrow, then releases it with a second signature", async () => {
     const job = await acceptedJob(p.c), before = await usdcBalance(account);
-    expect((await approve(p, { kind: "pay", job: job.id })).message).toContain("Payment received");
+    expect((await approve(p, { kind: "pay", job: job.id })).message).toContain("Confirmed on testnet");
     expect(before - (await usdcBalance(account))).toBe(BigInt(job.price));
     expect(await readJob(job.id)).toMatchObject({ status: "Funded", customer: account });
     expect(await getJob(job.id)).toMatchObject({ status: "in_progress", customer_address: account });
@@ -54,7 +54,7 @@ describe("paying", () => {
     const row = (await must(db.from("challenges").select("data").eq("id", x.id).single())) as { data: { entry: string } };
     const { attach } = await import("@/server/stellar/smart-account");
     const auth = attach(row.data.entry, (await activeKeys(p.userId))[0]!, signed), before = await usdcBalance(account);
-    await expect(payForJob(b, p.userId, { customer: account, auth })).rejects.toThrow("no money was taken");
+    await expect(payForJob(b, p.userId, { customer: account, auth })).rejects.toThrow("nothing was taken");
     expect(await usdcBalance(account)).toBe(before);
   });
 

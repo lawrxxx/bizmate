@@ -6,7 +6,7 @@ import type { PaymentRequirements } from "@x402/core/types";
 import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme } from "@x402/stellar/exact/client";
 import { stellarEnv } from "../env";
-import { X402_NETWORK, spender, usdcContract } from "../stellar/config";
+import { X402_NETWORK, assertTestnet, spender, usdcContract } from "../stellar/config";
 
 export interface Quote { amount: bigint; payTo: string; network: string; asset: string; raw: PaymentRequirements; paymentRequired: unknown }
 
@@ -55,6 +55,7 @@ export async function getQuote(url: string, body: unknown): Promise<Quote> {
  * claims. The caller must look it up on the network before believing it.
  */
 export async function payQuote(url: string, body: unknown, quote: Quote): Promise<{ data: unknown; txHash: string }> {
+  await assertTestnet();
   const http = client(quote);
   const payload = await http.createPaymentPayload(quote.paymentRequired as Parameters<typeof http.createPaymentPayload>[0]);
   const res = await post(url, body, http.encodePaymentSignatureHeader(payload));

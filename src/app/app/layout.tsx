@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <NavLinks links={[{ href: "/app", label: "Jobs", exact: true }, { href: "/app/payments", label: "Payments" }, { href: "/app/settings", label: "Settings" },
               ...(staff ? [{ href: "/admin", label: "Staff area" }] : [])]} />
           </nav>
-          <span className="ml-auto hidden max-w-48 truncate text-pencil lg:block">{business.name}</span>
+          <span className="ml-auto hidden max-w-64 truncate text-pencil lg:block">Demo account: {business.name}</span>
           <form action={signOut} className="ml-auto md:ml-0"><Button variant="ghost" size="link" type="submit">Sign out</Button></form>
           <Button asChild size="sm" className="ml-3 min-h-11 md:ml-0"><Link href="/app/new">New job</Link></Button>
         </div>

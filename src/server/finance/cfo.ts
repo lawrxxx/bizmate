@@ -10,7 +10,7 @@ const Opinion = z.object({
 });
 
 /** Up to this much (in USDC units), a request that passes every rule goes ahead even if the model is unavailable. */
-export const SMALL_PAYMENT = 1_000_000n; // $0.10
+export const SMALL_PAYMENT = 1_000_000n; // 0.10 test USDC
 
 /**
  * The AI CFO's judgement on a request that has ALREADY passed every rule. It
@@ -24,7 +24,7 @@ export async function cfoReview(i: {
   try {
     const o = await askJson({
       jobId: i.jobId, taskId: i.taskId, agent: "cfo", step: "Review a payment", schema: Opinion, maxTokens: 1200,
-      system: "You are the finance lead. You look after customers' money. Approve a purchase that clearly helps this job and is not a repeat. Hold anything that looks unnecessary, duplicated or odd, so a person can look at it.",
+      system: "You are the finance lead. You look after customers' funds. Approve a purchase that clearly helps this job and is not a repeat. Hold anything that looks unnecessary, duplicated or odd, so a person can look at it.",
       prompt: `Job: ${i.jobTitle}\nAsked by: ${i.agent}\nService: ${i.vendor}\n<material>Reason given: ${i.purpose}</material>\nAmount: ${formatMoney(i.amount)}\nBudget for outside services: ${formatMoney(i.budget)}, already used: ${formatMoney(i.committed)}\nEarlier purchases on this job: ${i.earlier.join("; ") || "none"}\nEvery fixed rule has passed: ${i.checks.map((c) => c.rule).join(", ")}`,
     });
     return { approve: o.decision === "approve", by: "cfo", reason: o.reason };

@@ -91,6 +91,7 @@ export async function activate(kp: Keypair) {
 }
 
 export async function usdcBalance(address: string): Promise<bigint> {
+  await assertTestnet();
   const r = await rpcServer().getAssetBalance(address, usdc(), NETWORK_PASSPHRASE);
   return BigInt(r.balanceEntry?.amount ?? 0);
 }

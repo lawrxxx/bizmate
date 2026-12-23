@@ -57,7 +57,7 @@ describe("recovery", () => {
     expect((await as(b, getUser))?.id).toBe(p.userId);
     expect(await as(p.browser, getUser)).toBeNull(); // whoever was in before is out
     const job = await acceptedJob(p.c);
-    await expect(approve({ browser: b, device: fresh }, { kind: "pay", job: job.id })).rejects.toThrow("Your balance is $1.00");
+    await expect(approve({ browser: b, device: fresh }, { kind: "pay", job: job.id })).rejects.toThrow("Your balance is 1.00 test USDC");
   }, 110_000);
 
   it("stops when the owner signs in, for good", async () => {

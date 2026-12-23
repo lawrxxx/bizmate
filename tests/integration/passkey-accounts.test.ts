@@ -61,7 +61,7 @@ describe("people who sign in by email", () => {
     expect(b.options).toBeNull();
     await expect(as(browser, () => finish(b.id, { password: "wrong-password" }))).rejects.toThrow("isn't right");
     const b2 = await as(browser, () => begin({ kind: "pay", job: old.id }));
-    expect((await as(browser, () => finish(b2.id, { password: "a-long-password" }))).message).toContain("Payment received");
+    expect((await as(browser, () => finish(b2.id, { password: "a-long-password" }))).message).toContain("Confirmed on testnet");
 
     const link = await import("@/app/actions/passkeys");
     await as(browser, async () => {

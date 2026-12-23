@@ -16,7 +16,7 @@ import { maybe, must, serviceDb } from "@/server/db";
 import { ledgerFor } from "@/server/jobs";
 import { activeKeys } from "@/server/passkeys/keys";
 import { stellarEnv } from "@/server/env";
-import { explorerTx } from "@/server/stellar/config";
+import { explorerTx } from "@/lib/testnet";
 import { readJob } from "@/server/stellar/escrow";
 
 export const metadata: Metadata = { title: "Job, staff" };
@@ -58,7 +58,7 @@ export default async function AdminJob({ params }: { params: Promise<{ id: strin
         <section className="sheet sheet-pink p-6"><h2 className="text-xl">Dispute</h2><p className="mt-2 max-w-prose whitespace-pre-line">{dispute.reason}</p>
           {dispute.decided_at ? <p className="mt-3 font-semibold">Decided: {formatMoney(dispute.refund_amount ?? 0)} back to the customer. Waiting for the payout to confirm.</p> : finance ? (
             <div className="mt-5"><Approve ask={{ kind: "staff_payout", job: id, refund: "", note: "" }} by={by} trigger={<Button>Decide</Button>} title="Decide this dispute" text="This pays out what is held and can't be undone."
-              blanks={[{ name: "refund", short: true, label: "Give back to the customer (USDC)", hint: `From 0 to ${toDecimalString(held).replace(/0+$/, "").replace(/\.$/, "")}. The rest goes to BizMate.` }, { name: "note", label: "Reason", hint: "The customer reads this." }]} confirm="Decide and pay out" busyText="Paying out…" /></div>) : <p className="mt-3 font-semibold">Someone from finance needs to decide this.</p>}
+              blanks={[{ name: "refund", short: true, label: "Give back to the customer (test USDC)", hint: `From 0 to ${toDecimalString(held).replace(/0+$/, "").replace(/\.$/, "")}. The rest goes to the prototype's treasury account.` }, { name: "note", label: "Reason", hint: "The customer reads this." }]} confirm="Decide and pay out" busyText="Paying out…" /></div>) : <p className="mt-3 font-semibold">Someone from finance needs to decide this.</p>}
         </section>
       )}
       {finance && (["in_progress", "review"].includes(job.status)) && (

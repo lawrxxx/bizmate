@@ -14,11 +14,14 @@ export function toDecimalString(units: bigint): string {
   return `${neg ? "-" : ""}${abs / UNITS_PER_USDC}.${frac}`;
 }
 
-/** For display: $1,234.50. Shows extra decimals only when they matter. */
+/**
+ * For display: 1,234.50 test USDC. Never a dollar sign, because nothing here is
+ * real money. Shows extra decimals only when they matter.
+ */
 export function formatMoney(units: bigint | number): string {
   const u = BigInt(units);
   const abs = u < 0n ? -u : u;
   let frac = (abs % UNITS_PER_USDC).toString().padStart(7, "0").replace(/0+$/, "");
   frac = frac.padEnd(2, "0");
-  return `${u < 0n ? "−" : ""}$${(abs / UNITS_PER_USDC).toLocaleString("en-US")}.${frac}`;
+  return `${u < 0n ? "−" : ""}${(abs / UNITS_PER_USDC).toLocaleString("en-US")}.${frac} test USDC`;
 }
