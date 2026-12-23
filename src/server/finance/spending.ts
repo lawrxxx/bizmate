@@ -124,24 +124,37 @@ async function bookServicePayment(r: SpendRequest, t: { hash: string; ledger: nu
  * transfer happened it is booked. If not, once the signed payment can no
  * longer be used, the money goes back to the job.
  */
-export async function reconcileSpending(): Promise<number> {
+export async function reconcileSpending(settledForMs = 3 * 60_000): Promise<number> {
   const db = serviceDb();
-  const cutoff = new Date(Date.now() - 3 * 60_000).toISOString();
+  const cutoff = new Date(Date.now() - settledForMs).toISOString();
   const open = (await must(
     db.from("spend_requests").select("*").eq("status", "released").lt("updated_at", cutoff).limit(10),
   )) as SpendRequest[];
   for (const r of open) {
-    const release = (await getTxByKey(`spend:${r.id}:release`))!;
-    const used = new Set(((await must(db.from("chain_transactions").select("tx_hash").eq("kind", "service_payment"))) as Pick<ChainTx, "tx_hash">[]).map((x) => x.tx_hash));
-    const hit = (await findTransfers(spender().publicKey(), r.pay_to, BigInt(r.amount), release.ledger!)).find((t) => !used.has(t.hash));
-    if (hit) { await bookServicePayment(r, hit); continue; }
-    const moved = await must(db.from("spend_requests").update({ status: "returning" }).eq("id", r.id).eq("status", "released").select("id"));
-    if (!(moved as unknown[]).length) continue;
-    await queueTx({
-      key: `spend:${r.id}:return`, kind: "return_payment", source: spender().publicKey(), jobId: r.job_id,
-      businessId: release.business_id!, spendRequestId: r.id, amount: BigInt(r.amount),
-    });
-    await audit("system", "spend.returning", r.job_id, release.business_id, { request: r.id });
+    try {
+      await reconcileOne(r);
+    } catch (e) {
+      // Can't tell whether this one was paid, for instance because the network no
+      // longer remembers that far back. Leave it exactly as it is for a person,
+      // and don't let it hold up everybody else's work.
+      console.error(`spend ${r.id} could not be checked:`, e);
+      await maybe(db.from("jobs").update({ needs_help: true }).eq("id", r.job_id).eq("needs_help", false));
+    }
   }
   return open.length;
+}
+
+async function reconcileOne(r: SpendRequest) {
+  const db = serviceDb();
+  const release = (await getTxByKey(`spend:${r.id}:release`))!;
+  const used = new Set(((await must(db.from("chain_transactions").select("tx_hash").eq("kind", "service_payment"))) as Pick<ChainTx, "tx_hash">[]).map((x) => x.tx_hash));
+  const hit = (await findTransfers(spender().publicKey(), r.pay_to, BigInt(r.amount), release.ledger!)).find((t) => !used.has(t.hash));
+  if (hit) return bookServicePayment(r, hit);
+  const moved = await must(db.from("spend_requests").update({ status: "returning" }).eq("id", r.id).eq("status", "released").select("id"));
+  if (!(moved as unknown[]).length) return;
+  await queueTx({
+    key: `spend:${r.id}:return`, kind: "return_payment", source: spender().publicKey(), jobId: r.job_id,
+    businessId: release.business_id!, spendRequestId: r.id, amount: BigInt(r.amount),
+  });
+  await audit("system", "spend.returning", r.job_id, release.business_id, { request: r.id });
 }

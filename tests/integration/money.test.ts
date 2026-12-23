@@ -5,6 +5,7 @@ import type { ChainTx, Job, Task } from "@/lib/types";
 import { must, serviceDb } from "@/server/db";
 import { stellarEnv } from "@/server/env";
 import { acceptWork, ledgerFor, payForJob, reportProblem } from "@/server/jobs";
+import { reconcileSpending } from "@/server/finance/spending";
 import { NETWORK_PASSPHRASE, arbiter, operator, rpcServer, spender } from "@/server/stellar/config";
 import { driveNext, getTxByKey, queueTx, settle } from "@/server/stellar/driver";
 import { buildAndSign, readJob } from "@/server/stellar/escrow";
@@ -71,6 +72,20 @@ describe("budget", () => {
     expect((await ledgerFor({ jobId: job.id })).escrow).toBe(PRICE - 3_000_000n);
     // Money still out with a service blocks closing the job.
     await expect(acceptWork(await deliver(job), c.userId)).rejects.toThrow(/small payment/);
+  });
+  it("a payment that can't be checked is left for a person, and doesn't hold up the others", async () => {
+    const [odd, fine] = [await paid(), await paid()];
+    const [a, b] = [await ask(odd, 1_000_000n), await ask(fine, 1_000_000n)];
+    for (const id of [a, b]) { await approve(id); await settle(`spend:${id}:release`, "test"); }
+    // As if the network had forgotten that far back.
+    await must(db().from("chain_transactions").update({ ledger: 999_999_999 }).eq("idempotency_key", `spend:${a}:release`).select("id"));
+    await reconcileSpending(-1000);
+    const status = async (id: string) => ((await must(db().from("spend_requests").select("status").eq("id", id).single())) as { status: string }).status;
+    expect(await status(a)).toBe("released");
+    expect((await getJob(odd.id)).needs_help).toBe(true);
+    expect(await status(b)).toBe("returning");
+    expect((await settle(`spend:${b}:return`, "test")).status).toBe("confirmed");
+    expect(await status(b)).toBe("returned");
   });
   it("the contract refuses an over-limit payment even if our own checks are skipped", async () => {
     const job = await paid(), id = await ask(job, 1n);

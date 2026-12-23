@@ -21,3 +21,9 @@ minimum_password_length = 10
 enable_signup = true
 # Off for local work so you can sign up without an inbox. Keep it ON in production.
 enable_confirmations = false
+otp_length = 6
+
+# Account recovery needs the code itself, not a link. Set the same in production.
+[auth.email.template.magic_link]
+subject = "Your BizMate code"
+content_path = "./supabase/templates/code.html"
