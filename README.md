@@ -181,12 +181,12 @@ Signing in and getting back in:
 - If you turn email sign-in on, BizMate holds the balance for anyone who signs in that way, with the keys encrypted in the database. That's only acceptable because it's test USDC.
 - With email on, whoever controls a customer's recovery email can get into the account if nobody notices for two days. The customer sees a notice in the app but doesn't get a message, because the app can't send email of its own.
 
-Things we haven't built:
+What we plan to build if we win (none of this is in the app yet):
 
-- If a deadline passes, the contract lets the customer take their money back (`reclaim`), but there's no button for it yet. Staff can refund it from the job page.
-- Agents don't read uploaded files. Only staff see them.
-- Websites come as files. We don't do hosting, online shops or booking systems.
-- Each account can have one business.
+- A button for customers to take their money back when a deadline passes. The contract already allows it (`reclaim`), but for now staff have to refund it from the job page.
+- Agents that read the files you upload. Today only staff see them.
+- Hosting, so your website goes live instead of coming as files, then online shops and booking systems.
+- More than one business per account.
 
 Stellar also resets testnet from time to time. When that happens the links above will stop working, and you'll need to run `npm run setup:stellar` again.
 
