@@ -1,49 +1,48 @@
 # BizMate
 
-**BizMate is an AI-powered services company for small businesses.** An owner says what they need. Behind one front desk, a research analyst, a content strategist, a graphic designer and a web developer, all AI agents, plan it, do it and hand it over. The payment waits in a Soroban escrow on Stellar until the owner accepts the work.
+BizMate does the work a small business would otherwise hire three or four people for: market research, writing, a logo and a website. You describe what you need and agree a price, and a team of AI agents gets on with it. Your payment sits in a Soroban escrow on Stellar, and we only get it once you've accepted the work.
 
-It is a working prototype, built for Stellar Hacks: Full Orbit. It runs only on **Stellar testnet**, with test USDC that has no cash value.
+We built it for Stellar Hacks: Full Orbit. It's a working prototype that runs on Stellar testnet only, so the USDC in it is test money and isn't worth anything.
 
-**Live:** https://bizmate-two.vercel.app
+Try it at https://bizmate-two.vercel.app
 
 ![A finished website job in BizMate: the delivered website and logo files, the escrow's transactions on Stellar testnet, and the AI CFO's decision on the agent's purchase](docs/images/finished-job.png)
 
-*A finished job for a made-up restaurant, from one of our own runs with live AI agents.*
+*What a finished job looks like. The restaurant is made up. The job was one of our own test runs with the real AI agents.*
 
 ## The problem, and who it's for
 
-A restaurant about to open needs a website. That means someone to look at the market, write the words, draw the logo and build the pages. The owner either hires those people and keeps them in step, or does it after closing time with a handful of AI tools, carrying everything from one to the next.
+Say you're about to open a restaurant and you need a website. Before anyone can build it, somebody has to look at the market, write the words and draw a logo. You can hire those people and spend your time keeping them in step, or you can do it yourself after closing, copying things from one AI tool into the next.
 
-BizMate takes the whole job for one price. That raises a new question: if AI agents do the work and can spend money along the way, what stops them from spending too much, paying the wrong person, or being paid for nothing?
+BizMate is for the owner who would rather hand the whole thing over for one price. The catch is that you're now trusting AI agents with your money. They could overspend, pay the wrong person, or get paid for work you never received.
 
-**Stellar answers it.** The limits are in a contract, not in a prompt:
+That's the part we use Stellar for. When you pay, the money is locked to your job in a contract, along with a spending limit set before any work starts. Agents never hold a key. If one wants to buy something, it has to ask: the request goes through a set of fixed rules, then an AI CFO, and then the contract checks it again.
 
-- The customer's payment is locked to one job, with a spending limit fixed before any work starts.
-- An agent can ask to buy something. Fixed rules and an AI CFO review it, and then the contract checks it again. No agent holds a key.
-- The backend key that runs jobs can't go over the limit, pay an account that isn't on the list, pay the same request twice, or release the payment to us. Only the customer's acceptance does that, or a dispute decision, which takes a separate key. In this prototype both keys sit on the same server (see [Limits](#limits)).
-- The customer approves with a passkey on a Stellar smart account. There is no wallet to install and no seed phrase.
+Our own backend is limited too. Its key can't go over the limit, pay an account that isn't on the list, pay for the same request twice, or release the payment to us. That last one takes your approval, or a decision on a dispute, which uses a different key. (For now both keys live on the same server, which we'd change before real money was involved. See [Limits](#limits).)
+
+You approve payments with a passkey, the same way you'd unlock your phone. There's no wallet to install and no seed phrase to write down.
 
 ## Use it
 
-There is one product and one way through it. Create an account with a passkey, describe your business, ask for work, pay into escrow on Stellar testnet, and accept the result. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) goes through it step by step.
+Create an account with a passkey, tell us about your business and ask for something. You'll get a proposal, pay into escrow with test USDC, and accept the work when you're happy with it. The [walkthrough](docs/WALKTHROUGH.md) covers each screen.
 
-Nothing is simulated. If the AI service, the payment network or the database isn't connected, the app says so and stops there.
+We don't fake any of it. If the AI service, Stellar or the database is down, the app tells you and stops.
 
 ## What works, and what doesn't yet
 
 | | Status |
 | --- | --- |
-| Escrow contract: fund, limited spending, deliver, accept, dispute, refund, reclaim | Works on public testnet. 15 contract tests |
-| Passkey sign-up, smart account and passkey-approved payments | Works on public testnet. Our automated tests use a virtual passkey, and invited testers have signed up and paid with their own on the live site |
-| Agent spending: rules, AI CFO, budget lock, contract, x402 payment | Works on public testnet |
-| The x402 seller | Run by us. The app sells the page check to itself through a separate address. The check and the payment are real |
-| The four agents, from request to finished website | Works with live Gemini models, in about two to five minutes a job. Artwork is the weakest part, and depends on which model answers |
-| The live site | Works from sign-up to payout, with live AI agents that can buy the page check. On Gemini's free tier, busy times mean retries and slower jobs |
-| Audit | None. Not for real money |
+| Escrow contract (fund, limited spending, deliver, accept, dispute, refund, reclaim) | Working on testnet, with 15 contract tests |
+| Passkey sign-up, smart accounts and approving payments | Working on testnet. Our automated tests use a virtual passkey, but the people who tested the live site used their own |
+| Agent spending, from the rules through to the x402 payment | Working on testnet |
+| The service the agents buy from | We run it ourselves, so the app is really paying a separate address of ours. The page check it buys and the payment are both real |
+| The four agents | Working with live Gemini models. A job takes about two to five minutes. The artwork is the weakest part and varies with whichever model answers |
+| The live site | Working from sign-up to payout. We're on Gemini's free tier, so at busy times it retries and jobs slow down |
+| Security audit | Hasn't had one, so please don't put real money through it |
 
 ## On-chain references
 
-All on Stellar testnet.
+These are all on Stellar testnet.
 
 | Contract | Address |
 | --- | --- |
@@ -52,7 +51,7 @@ All on Stellar testnet.
 | Escrow, used by the run below | [`CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ`](https://stellar.expert/explorer/testnet/contract/CBLEC6HQ4HZGFHRSHZNS4BE7JHG7SLVDFU233KF2M7EV2NV6KBXJNUTQ) |
 | Passkey checker, by OpenZeppelin | [`CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F`](https://stellar.expert/explorer/testnet/contract/CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F) |
 
-**A full run with live AI agents.** One restaurant website job, from sign-up to settlement, on public testnet on 23 December 2026. Gemini did the work and the payments were in Circle's testnet USDC. We ran it ourselves, driving the browser with a script and a virtual passkey, on a copy of the app that couldn't reach the research sources, so the research report says it had none:
+Here is one complete job, a restaurant website, that we ran on 23 December 2026. Gemini did the work and the payments used Circle's testnet USDC. A script drove the browser with a virtual passkey. That copy of the app couldn't reach the research sources, so its research report says it didn't have any.
 
 | Step | Amount | Transaction |
 | --- | --- | --- |
@@ -65,15 +64,15 @@ All on Stellar testnet.
 | Work marked as delivered |  | [`054d98e5c6…`](https://stellar.expert/explorer/testnet/tx/054d98e5c601218c003ba615c8c44d17acf0f757e9b134d66477f0576edf64ec) |
 | Customer accepts, escrow settles | 14.95 | [`da82f962a0…`](https://stellar.expert/explorer/testnet/tx/da82f962a0aa7af9f74e7b0b77cb2e92a205393f3e37ef5a3bb08ba2b7b24911) |
 
-**Three invited testers used the live site** on 23 December 2026, each on their own account. They asked for a website, a Facebook content plan and market research. All three went from sign-up to payout, and none asked for changes. Two told us afterwards:
+The same day we invited three people to try the live site with their own accounts. One wanted a website, one a Facebook content plan and one some market research. All three got from sign-up to payout without asking for changes, and two of them told us what they thought:
 
 > "It was seamless and I loved my results." (website)
 
 > "I liked what it made for me, I will be using it." (content plan)
 
-**The website job from those tests** is the one where an agent spent money. The web developer agent asked to buy a page check, the AI CFO approved it, and the contract released the money: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/71aecc501145a6b75d8d2b7949bda23b00937307e6ea8ed8258d6208e047c095), [0.05 released for the agent](https://stellar.expert/explorer/testnet/tx/f0977b7187cfda0a847c0f9d23ee94ebbe4e1a10d4a56f5272b73d813f293c6b), [0.05 paid to the service over x402](https://stellar.expert/explorer/testnet/tx/ea83c89c820d81aa2e426103820aa23b228898902fd2c7ca4242f863ab77f052), [work delivered](https://stellar.expert/explorer/testnet/tx/2b3e80c98d97c060c98d43041da478bcd3b31942bbfb77dc5b1a6be2c08529d3) and [14.95 released on acceptance](https://stellar.expert/explorer/testnet/tx/e1fc810b158f9fcdb5e2b7952b1ffc309222e4c2d2bda8977bdb2b3117933d20). The other two payouts: [content plan, 3.00](https://stellar.expert/explorer/testnet/tx/2666e078cb3d6a717264762d40a39fab533a5e7ae24beec536541803b15acd5c) and [research, 3.00](https://stellar.expert/explorer/testnet/tx/1dbd428d3b6b331ed414a297e345d5efac298117a80ab35ddb22dbd3a7bf95b8).
+The website job is the one to look at if you want to see an agent spend money. The web developer agent asked to buy a page check, the AI CFO said yes, and the contract let it through: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/71aecc501145a6b75d8d2b7949bda23b00937307e6ea8ed8258d6208e047c095), [0.05 released for the agent](https://stellar.expert/explorer/testnet/tx/f0977b7187cfda0a847c0f9d23ee94ebbe4e1a10d4a56f5272b73d813f293c6b), [0.05 paid to the service over x402](https://stellar.expert/explorer/testnet/tx/ea83c89c820d81aa2e426103820aa23b228898902fd2c7ca4242f863ab77f052), [work delivered](https://stellar.expert/explorer/testnet/tx/2b3e80c98d97c060c98d43041da478bcd3b31942bbfb77dc5b1a6be2c08529d3) and [14.95 released on acceptance](https://stellar.expert/explorer/testnet/tx/e1fc810b158f9fcdb5e2b7952b1ffc309222e4c2d2bda8977bdb2b3117933d20). The other two payouts: [content plan, 3.00](https://stellar.expert/explorer/testnet/tx/2666e078cb3d6a717264762d40a39fab533a5e7ae24beec536541803b15acd5c) and [research, 3.00](https://stellar.expert/explorer/testnet/tx/1dbd428d3b6b331ed414a297e345d5efac298117a80ab35ddb22dbd3a7bf95b8).
 
-**An earlier job on the live site**, a website for BizMate itself, went through to payout: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/8632d0e01d5c3899f290960a52f9ec9dc324ffbb248e11502ae044269c1688c0), [work delivered](https://stellar.expert/explorer/testnet/tx/62ce56fe4650eb45f173d91f6efdec0c424d3f1574acd850bac24a1e7e966570) and [15.00 released on acceptance](https://stellar.expert/explorer/testnet/tx/2948bd21d7151272d221c7732297c1f89b2c37a8ef3cce8795b36fa6b095c8ff). We ran that one with a script and a virtual passkey as well.
+Before that, we had the live site build a website for BizMate itself: [15.00 paid into escrow](https://stellar.expert/explorer/testnet/tx/8632d0e01d5c3899f290960a52f9ec9dc324ffbb248e11502ae044269c1688c0), [work delivered](https://stellar.expert/explorer/testnet/tx/62ce56fe4650eb45f173d91f6efdec0c424d3f1574acd850bac24a1e7e966570) and [15.00 released on acceptance](https://stellar.expert/explorer/testnet/tx/2948bd21d7151272d221c7732297c1f89b2c37a8ef3cce8795b36fa6b095c8ff). That was us with the script again.
 
 ## How it works
 
@@ -85,7 +84,7 @@ Customer ── app ── coordinator ── research ── words ── desig
               └────────────── Soroban escrow on Stellar ────────────┴── x402 payment
 ```
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the diagrams, the money path, sign-in, the contract's roles and the database. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) is a guide to using it.
+If you want the detail, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how money moves, how sign-in works, what each contract role can do and how the database is laid out. To find your way around the code:
 
 | Where | What |
 | --- | --- |
@@ -98,35 +97,37 @@ Customer ── app ── coordinator ── research ── words ── desig
 
 ## How to run
 
-**Quickest: use the live site.** https://bizmate-two.vercel.app needs nothing installed. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) goes through a whole job.
+The easiest way is to open https://bizmate-two.vercel.app and follow the [walkthrough](docs/WALKTHROUGH.md).
 
-**From a clone, with no keys or accounts.** This needs only Node 22+ and the internet:
+If you'd rather run something yourself, you can test the escrow contract without setting up any keys or accounts. You just need Node 22+ and an internet connection:
 
 ```
 git clone https://github.com/lawrxxx/bizmate && cd bizmate && npm install
 npm run verify:escrow
 ```
 
-It takes about a minute. It deploys a fresh copy of the escrow contract to Stellar testnet, runs one job to payout and refunds another, tries eight times to break the rules, and prints a link for each transaction. `npm run dev` also starts without any keys and shows the public pages, but sign-up stays closed until the setup below is done.
+This takes about a minute. It puts a new copy of the contract on testnet, takes one job through to payout, refunds another, and then tries to break the rules eight times. You get a link for every transaction.
+
+`npm run dev` works at this point too, but you'll only see the public pages. Sign-up won't open until you've done the setup below.
 
 ### The full app on your own machine
 
-You need Node 22+, a Supabase project (free plan) and an AI model key. Google AI Studio and Groq have free tiers.
+You'll need Node 22+, a Supabase project (the free plan is fine) and a key for an AI model. Google AI Studio and Groq both have free tiers.
 
 1. `npm install && cp .env.example .env.local`
-2. **Supabase.** Create a project and copy its URL and keys into `.env.local`. Apply the migrations with `npx supabase link` and `npx supabase db push`, or paste the files into the SQL editor one at a time, in order. Under Authentication, turn off new user sign-ups. The app creates accounts itself, so this only closes a side door.
+2. Create a Supabase project and copy its URL and keys into `.env.local`. Apply the migrations with `npx supabase link` and `npx supabase db push`, or paste the files into the SQL editor one at a time, in order. Under Authentication, turn off new user sign-ups. The app creates accounts itself, so nobody needs that route.
 
    Only if you want `EMAIL_SIGN_IN=on`: leave sign-ups on, and under Authentication > URL Configuration set the site URL to your `APP_URL` and add `<APP_URL>/auth/confirm` as a redirect URL. Under Authentication > Email Templates, change the Magic Link template so it shows the code, for example `Your BizMate code is {{ .Token }}`. Codes must be 6 digits long (Authentication > Providers > Email). Recovery depends on both. For offline work, `npx supabase start` gives you a local copy.
-3. **App and model.** Set `APP_URL`, `CRON_SECRET` (`openssl rand -hex 32`), `LLM_PROVIDER` and `LLM_API_KEY`. When a model is overloaded or over its limit, the next one in line is used. Google's free tier allowed 20 requests a day on the best default model when we tested, about two jobs, so turn on billing if other people will use the app.
-4. **Stellar.** `npm run setup:stellar` opens testnet accounts, deploys the contracts and prints the lines to add. If you already have a deployment, `npm run setup:stellar -- passkeys` adds only what passkeys need. Keep the admin and treasury keys it prints offline.
-5. **Test USDC.** Go to [faucet.circle.com](https://faucet.circle.com), choose Stellar Testnet and send USDC to the float address the script printed. That powers the "Add 20.00 test USDC" button, 20 at a time, so top it up before a judging session. Without a float, customers can use the faucet themselves.
+3. Set `APP_URL`, `CRON_SECRET` (`openssl rand -hex 32`), `LLM_PROVIDER` and `LLM_API_KEY`. When a model is overloaded or over its limit, the next one in line is used. Google's free tier allowed 20 requests a day on the best default model when we tested, about two jobs, so turn on billing if other people will use the app.
+4. Run `npm run setup:stellar`. It opens testnet accounts, deploys the contracts and prints the lines to add to `.env.local`. If you already have a deployment, `npm run setup:stellar -- passkeys` adds only what passkeys need. Keep the admin and treasury keys it prints offline.
+5. Get some test USDC. Go to [faucet.circle.com](https://faucet.circle.com), choose Stellar Testnet and send USDC to the float address the script printed. That powers the "Add 20.00 test USDC" button, 20 at a time, so top it up before a judging session. Without a float, customers can use the faucet themselves.
 6. `npm run dev`, then open http://localhost:3000. Once it's set up, this is the only command you need.
-7. **Staff.** Sign up in the app, then run this in the SQL editor. Roles are `support`, `finance` and `admin`.
+7. To make yourself staff, sign up in the app, then run this in the SQL editor. Roles are `support`, `finance` and `admin`.
    ```sql
    select id, full_name, created_at from profiles order by created_at;
    insert into staff (user_id, role) values ('the id from your row', 'admin');
    ```
-8. **Outside services.** In the staff area, open Money and add the page check service. The form is filled in for you. Until then jobs work, but agents can't buy anything, so the AI CFO has nothing to review.
+8. In the staff area, open Money and add the page check service. The form is filled in for you. Until then jobs work, but agents can't buy anything, so the AI CFO has nothing to review.
 
 ## Deploy to Vercel
 
@@ -168,17 +169,26 @@ To rebuild the contract: `stellar contract build` in `contracts/` (stellar-cli 3
 
 ## Limits
 
-- The Smart Account Kit is unaudited, and so are both contracts in this repository. Get them audited before using real money.
-- People who sign in by email still have a balance held by BizMate, with keys encrypted in the database. That is fine for test USDC only.
-- With email on, someone who controls a customer's recovery email, and isn't noticed for two days, can get into the account. There is no message to the customer when a recovery starts, only the notice in the app, because the app has no email sender of its own.
-- Someone who loses every passkey can't be let back in, unless email is on and they set a recovery email.
-- The sponsor account sends one transaction at a time, about one every five seconds. Busy sites need several.
-- The operator, arbiter and spender keys sit in the app's environment. The contract limits what they can do, but the arbiter key can decide disputes, so move it to a separate signer before using real money.
-- If a deadline passes, the contract lets the customer take their money back (`reclaim`), but there is no button for it yet. Staff can refund from the job page.
-- Uploaded files are kept for staff. Agents don't read them.
-- Websites are delivered as files. Hosting, online shops and booking systems are out of scope.
-- One business per account.
-- Stellar resets testnet from time to time. After a reset, run `npm run setup:stellar` again. The links above stop working too.
+Before anyone used this with real money:
+
+- The Smart Account Kit and both of our contracts would need an audit.
+- The operator, arbiter and spender keys are all in the app's environment. The contract restricts each of them, but the arbiter key can decide disputes, so it should move to a separate signer.
+- The sponsor account sends one transaction at a time, about one every five seconds. A busy site would need several.
+
+Signing in and getting back in:
+
+- If you lose every passkey, we can't let you back in, unless email is on and you've set a recovery email.
+- If you turn email sign-in on, BizMate holds the balance for anyone who signs in that way, with the keys encrypted in the database. That's only acceptable because it's test USDC.
+- With email on, whoever controls a customer's recovery email can get into the account if nobody notices for two days. The customer sees a notice in the app but doesn't get a message, because the app can't send email of its own.
+
+Things we haven't built:
+
+- If a deadline passes, the contract lets the customer take their money back (`reclaim`), but there's no button for it yet. Staff can refund it from the job page.
+- Agents don't read uploaded files. Only staff see them.
+- Websites come as files. We don't do hosting, online shops or booking systems.
+- Each account can have one business.
+
+Stellar also resets testnet from time to time. When that happens the links above will stop working, and you'll need to run `npm run setup:stellar` again.
 
 ## License
 
