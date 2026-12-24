@@ -98,6 +98,19 @@ Customer ── app ── coordinator ── research ── words ── desig
 
 ## How to run
 
+**Quickest: use the live site.** https://bizmate-two.vercel.app needs nothing installed. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) goes through a whole job.
+
+**From a clone, with no keys or accounts.** This needs only Node 22+ and the internet:
+
+```
+git clone https://github.com/lawrxxx/bizmate && cd bizmate && npm install
+npm run verify:escrow
+```
+
+It takes about a minute. It deploys a fresh copy of the escrow contract to Stellar testnet, runs one job to payout and refunds another, tries eight times to break the rules, and prints a link for each transaction. `npm run dev` also starts without any keys and shows the public pages, but sign-up stays closed until the setup below is done.
+
+### The full app on your own machine
+
 You need Node 22+, a Supabase project (free plan) and an AI model key. Google AI Studio and Groq have free tiers.
 
 1. `npm install && cp .env.example .env.local`
