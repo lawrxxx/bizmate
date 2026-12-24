@@ -127,7 +127,7 @@ You'll need Node 22+, a Supabase project (the free plan is fine) and a key for a
    select id, full_name, created_at from profiles order by created_at;
    insert into staff (user_id, role) values ('the id from your row', 'admin');
    ```
-8. In the staff area, open Money and add the page check service. The form is filled in for you. Until then jobs work, but agents can't buy anything, so the AI CFO has nothing to review.
+8. Choose what your agents can buy. In the staff area, open Money and tap "Add service". The page check is already filled in. A new copy starts with nothing approved, because a person should decide who the agents can pay. Jobs still finish without it, they just skip the page check. The live site already has this set up.
 
 ## Deploy to Vercel
 
