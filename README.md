@@ -10,6 +10,10 @@ Try it at https://bizmate-two.vercel.app
 
 *What a finished job looks like. The restaurant is made up. The job was one of our own test runs with the real AI agents.*
 
+## Why I built it
+
+I built BizMate because small business owners end up doing five jobs. They're good at baking or doing hair, and then they also have to be the writer, the designer and the web person. I wanted them to be able to ask once and get it all back finished.
+
 ## The problem, and who it's for
 
 Say you're about to open a restaurant and you need a website. Before anyone can build it, somebody has to look at the market, write the words and draw a logo. You can hire those people and spend your time keeping them in step, or you can do it yourself after closing, copying things from one AI tool into the next.
